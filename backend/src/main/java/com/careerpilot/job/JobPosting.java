@@ -1,0 +1,112 @@
+package com.careerpilot.job;
+
+import com.careerpilot.common.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "job_posting")
+public class JobPosting extends BaseEntity {
+
+    @Column(name = "company", nullable = false, length = 150)
+    private String company;
+
+    @Column(name = "position", nullable = false, length = 150)
+    private String position;
+
+    @Column(name = "seniority", length = 50)
+    private String seniority;
+
+    @Column(name = "location", length = 150)
+    private String location;
+
+    @Column(name = "work_mode", length = 30)
+    private String workMode;
+
+    @Column(name = "url", length = 500)
+    private String url;
+
+    @Column(name = "full_text", columnDefinition = "TEXT", nullable = false)
+    private String fullText;
+
+    @Column(name = "salary", precision = 12, scale = 2)
+    private BigDecimal salary;
+
+    @Column(name = "deadline")
+    private LocalDate deadline;
+
+    public String getCompany() {
+        return company;
+    }
+
+    public void setCompany(String company) {
+        this.company = company;
+    }
+
+    public String getPosition() {
+        return position;
+    }
+
+    public void setPosition(String position) {
+        this.position = position;
+    }
+
+    public String getSeniority() {
+        return seniority;
+    }
+
+    public void setSeniority(String seniority) {
+        this.seniority = seniority;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public String getWorkMode() {
+        return workMode;
+    }
+
+    public void setWorkMode(String workMode) {
+        this.workMode = workMode;
+    }
+
+    public String getUrl() {
+        return url;
+    }
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    public String getFullText() {
+        return fullText;
+    }
+
+    public void setFullText(String fullText) {
+        this.fullText = fullText;
+    }
+
+    public BigDecimal getSalary() {
+        return salary;
+    }
+
+    public void setSalary(BigDecimal salary) {
+        this.salary = salary;
+    }
+
+    public LocalDate getDeadline() {
+        return deadline;
+    }
+
+    public void setDeadline(LocalDate deadline) {
+        this.deadline = deadline;
+    }
+}

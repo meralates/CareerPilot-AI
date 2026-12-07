@@ -1,0 +1,86 @@
+# Veritabanı Tasarımı
+
+Şema: `backend/src/main/resources/db/migration/V1__init_schema.sql` (Flyway). Bu doküman o migration'ın okunabilir özetidir — şema değiştiğinde önce migration, sonra bu doküman güncellenir.
+
+## ERD
+
+```mermaid
+erDiagram
+    USER_PROFILE ||--o{ RESUME : "has versions"
+    USER_PROFILE ||--o{ SKILL : "tracks"
+    USER_PROFILE ||--o{ PROJECT : "owns"
+    USER_PROFILE ||--o{ ROADMAP : "generates"
+    SKILL ||--o{ SKILL_RESOURCE : "has"
+    PROJECT }o--o{ SKILL : "project_skill"
+
+    CATEGORY }o--o{ CONTACT : "contact_category"
+    CONTACT ||--o{ INTERACTION : "has"
+    CONTACT ||--o{ REFERRAL : "has"
+
+    JOB_POSTING ||--o{ APPLICATION : "receives"
+    APPLICATION ||--o{ STATUS_EVENT : "history"
+    APPLICATION }o--o| RESUME : "uses (nullable)"
+    APPLICATION }o--o| CONTACT : "referral (nullable)"
+
+    JOB_POSTING ||--o{ JOB_ANALYSIS : "analyzed by"
+    JOB_ANALYSIS }o--|| RESUME : "against version"
+    JOB_ANALYSIS ||--o{ REQUIREMENT : "has"
+    JOB_POSTING ||--o{ PREPARATION : "has"
+    JOB_ANALYSIS |o--o{ PREPARATION : "optional source"
+    RESUME |o--o{ PREPARATION : "optional source"
+
+    ROADMAP ||--o{ ROADMAP_TASK : "has"
+    ROADMAP_TASK }o--o| SKILL : "linked (nullable)"
+    ROADMAP_TASK }o--o| PROJECT : "linked (nullable)"
+```
+
+`CALENDAR_EVENT` ve Application Insights hesaplamaları ERD'de ayrı varlık olarak görünmez — bkz. aşağıdaki "Query-time aggregation" bölümü.
+
+## Tasarım kararları
+
+### Resume ↔ Application: tek yönlü ilişki
+`Application.resume_id` → `Resume.id`. `Resume` tablosunda `Application`'a geri referans **yoktur**. Master CV ve Application CV, `Resume.type` alanıyla ayrılan bağımsız sürümlerdir; hangi CV'nin hangi başvuruda kullanıldığı yalnızca `Application` tarafından bilinir.
+
+### Job ↔ Network döngüsel bağımlılığının önlenmesi
+`Application.referral_contact_id` (nullable FK → `Contact`) tek referans noktasıdır. `Referral` tablosu bir başvuruya FK tutmaz — genel bir "bu kişiyle referans süreci" kaydıdır (`contact_id` + `status` + `referral_date`). Böylece `job` modülü `network`'e bağımlıdır ama tersi değildir.
+
+### Requirement: kaynak kanıt vs kullanıcı kanıtı
+`source_evidence` (ilan metninden alınan kanıt) ve `user_evidence` (kullanıcının CV/portföy/yetkinlik kanıtı) kasıtlı olarak ayrı sütunlardır — AI'nin hangi bilgiyi nereden çıkardığı asla karıştırılmaz.
+
+### Preparation: çoklu, opsiyonel bağlam
+`job_posting_id` zorunlu; `job_analysis_id` ve `resume_id` nullable. Bir mülakat rehberi, ayrı bir AI analizi veya belirli bir CV sürümü olmadan da (yalnızca ilan + profil bağlamından) üretilebilir.
+
+### Application Insights gerçek başvuru filtresi
+`status = 'SAVED'` olan kayıtlar **henüz başvurulmamış** demektir; Insights hesaplamaları her zaman `status <> 'SAVED'` filtresiyle çalışır. `idx_application_status` bu filtreyi hızlandırır.
+
+### İlk geri dönüş / mülakat tarihi: tek kaynak
+Bu tarihler ayrı sütunlar olarak **tekrarlanmaz** — `status_event` tablosundaki tarihli durum geçmişinden türetilir (ör. "ilk geri dönüş" = `status NOT IN ('SAVED','APPLIED')` olan ilk event; "mülakat tarihi" = `status = 'INTERVIEW'` olan event). `idx_status_event_application_event_at (application_id, event_at)` bu sorguları destekler.
+
+### Query-time aggregation (Calendar & Insights)
+- **Career Calendar**: `calendar_event` tablosu yalnızca **manuel** eklenen etkinlikleri tutar. Başvuru son tarihleri (`job_posting.deadline`), mülakat/durum tarihleri (`status_event`), network takip tarihleri (`interaction.follow_up_date`) ve öğrenme hedefleri (`roadmap_task.due_date`) ayrı bir senkronizasyon tablosu olmadan, sorgu zamanında bu tablolardan birleştirilir.
+- **Application Insights**: Kendi tablosu yoktur; `application` + `status_event` üzerinden dinamik hesaplanır.
+
+Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendislik karmaşıklığından kaçın" ilkesiyle uyumludur: ekstra senkronizasyon kodu/tutarlılık riski yoktur.
+
+### Silme davranışları (ON DELETE)
+| İlişki | Davranış | Gerekçe |
+|---|---|---|
+| `resume/skill/project.user_profile_id` | CASCADE | Alt kayıtlar profile tamamen bağımlı (sahiplik ilişkisi). |
+| `skill_resource.skill_id`, `project_skill.*`, `contact_category.*` | CASCADE | Saf sahiplik / join tablosu. |
+| `interaction.contact_id`, `referral.contact_id` | CASCADE | Kişiye bağımlı geçmiş. |
+| `application.resume_id` | SET NULL | CV silinse de başvuru geçmişi kaybolmaz. |
+| `application.referral_contact_id` | SET NULL | Kişi silinse de başvuru kaydı kalır. |
+| `job_analysis.resume_id`, `.job_posting_id` | CASCADE | Analiz, belirli bir CV/ilan anlık görüntüsüne bağlıdır; o kaynak silinirse analiz anlamını kaybeder. |
+| `requirement.job_analysis_id` | CASCADE | Analize sahiplik ilişkisiyle bağlı. |
+| `preparation.job_posting_id` | CASCADE | İlan silinirse hazırlık da silinir. |
+| `preparation.job_analysis_id`, `.resume_id` | SET NULL | Opsiyonel bağlam; kaynağı silinse de hazırlık içeriği kalır. |
+| `roadmap_task.linked_skill_id`, `.linked_project_id` | SET NULL | Çapraz referans, sahiplik değil. |
+| Diğer tüm `*_id NOT NULL` FK'ler | CASCADE | Üst kayıt silinirse alt kayıt da anlamını kaybeder. |
+
+### Unique constraint'ler
+- `skill (user_profile_id, name)` — aynı kullanıcı aynı yetkinliği iki kez kaydedemez.
+- `category (name)` — kategori adları tekil.
+- `job_analysis (cache_key)` — aynı ilan/CV/profil sürümü/prompt kombinasyonu için analiz tekrar üretilmez, önbellekten döner (NFR-02/03).
+
+### Enum temsili
+Tüm durum/kategori alanları `VARCHAR + CHECK` ile temsil edilir (native Postgres `ENUM` değil) — yeni bir değer eklemek `ALTER TYPE` yerine sıradan bir migration ile yapılabilir.

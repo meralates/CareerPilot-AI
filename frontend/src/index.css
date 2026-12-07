@@ -1,0 +1,90 @@
+@import "tailwindcss";
+/* Yalnızca latin + latin-ext alt kümeleri (İngilizce arayüz + Türkçe karakter desteği);
+   kullanılmayan cyrillic/greek/vietnamese alt kümeleri PWA precache boyutunu gereksiz
+   şişirmemesi için hariç tutulur. */
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-ext-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-ext-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-ext-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/inter/latin-ext-700.css";
+
+/*
+ * CareerPilot AI — "Sage & Sand" design tokens.
+ * Tek kaynak: bu dosya. Bileşenlerde ham hex değer kullanılmaz, yalnızca bu token'lara
+ * karşılık gelen Tailwind utility'leri (bg-primary, text-foreground, border-border, vb.)
+ * kullanılır. Tam palet tablosu ve kullanım kuralları: docs/DESIGN_SYSTEM.md
+ */
+@theme {
+  /* Surfaces */
+  --color-background: #f6f4ed; /* Sand */
+  --color-foreground: #34483e; /* Primary Text */
+  --color-card: #ffffff; /* Surface */
+  --color-card-foreground: #34483e;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #34483e;
+
+  /* Primary action */
+  --color-primary: #4d6b56; /* Primary Action */
+  --color-primary-hover: #3e5846; /* Primary Hover */
+  --color-primary-foreground: #ffffff;
+
+  /* Secondary / soft accents (AI vurguları dahil) */
+  --color-secondary: #d9e5d8; /* Soft Sage */
+  --color-secondary-foreground: #34483e;
+  --color-accent: #d9e5d8; /* Soft Sage — AI özellik vurguları */
+  --color-accent-foreground: #34483e;
+
+  /* Muted */
+  --color-muted: #e0e5dc;
+  --color-muted-foreground: #69766c; /* Secondary Text */
+
+  /* Semantik durum renkleri (sage/sand paletinden bağımsız, korunur) */
+  --color-destructive: #b91c1c;
+  --color-destructive-foreground: #ffffff;
+  --color-success: #15803d;
+  --color-success-foreground: #ffffff;
+  --color-warning: #b45309;
+  --color-warning-foreground: #ffffff;
+
+  /* Çerçeve / odak */
+  --color-border: #e0e5dc;
+  --color-input: #e0e5dc;
+  --color-ring: #4d6b56;
+
+  /* Sidebar (Dark Forest) — shadcn/ui sidebar token adlandırmasıyla uyumlu */
+  --color-sidebar: #34483e;
+  --color-sidebar-foreground: #f6f4ed; /* marka adı, hover, odak metni — tam parlaklık */
+  --color-sidebar-foreground-muted: #a8afa7; /* pasif menü metni/ikonu — AA: 4.84:1 (bkz. DESIGN_SYSTEM.md) */
+  --color-sidebar-primary: #4d6b56;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: #d9e5d8; /* aktif menü öğesi arka planı */
+  --color-sidebar-accent-foreground: #34483e; /* aktif menü öğesi metni */
+  --color-sidebar-border: #3e5846;
+  --color-sidebar-ring: #d9e5d8;
+
+  /* Tipografi */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Köşe yuvarlaklığı: 10–12px */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}

@@ -1,0 +1,101 @@
+package com.careerpilot.roadmap;
+
+import com.careerpilot.common.BaseEntity;
+import com.careerpilot.profile.Project;
+import com.careerpilot.profile.Skill;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "roadmap_task")
+public class RoadmapTask extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "roadmap_id", nullable = false)
+    private Roadmap roadmap;
+
+    @Column(name = "month_index", nullable = false)
+    private int monthIndex;
+
+    @Column(name = "topic", nullable = false, length = 200)
+    private String topic;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private RoadmapTaskStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "linked_skill_id")
+    private Skill linkedSkill;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "linked_project_id")
+    private Project linkedProject;
+
+    /** Career Calendar'ın "öğrenme hedefleri" olarak otomatik gösterdiği tarih (varsa). */
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    public Roadmap getRoadmap() {
+        return roadmap;
+    }
+
+    public void setRoadmap(Roadmap roadmap) {
+        this.roadmap = roadmap;
+    }
+
+    public int getMonthIndex() {
+        return monthIndex;
+    }
+
+    public void setMonthIndex(int monthIndex) {
+        this.monthIndex = monthIndex;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public void setTopic(String topic) {
+        this.topic = topic;
+    }
+
+    public RoadmapTaskStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(RoadmapTaskStatus status) {
+        this.status = status;
+    }
+
+    public Skill getLinkedSkill() {
+        return linkedSkill;
+    }
+
+    public void setLinkedSkill(Skill linkedSkill) {
+        this.linkedSkill = linkedSkill;
+    }
+
+    public Project getLinkedProject() {
+        return linkedProject;
+    }
+
+    public void setLinkedProject(Project linkedProject) {
+        this.linkedProject = linkedProject;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+}
