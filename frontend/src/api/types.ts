@@ -491,3 +491,101 @@ export interface InterviewPreparation {
   topics: StudyTopic[]
   disclaimer: string
 }
+
+// --- Bulk Job Analysis (FR-06) ---
+
+export interface JobPostingAnalysisStatus {
+  jobPostingId: number
+  company: string
+  position: string
+  seniority: string | null
+  hasAnalysis: boolean
+  outdated: boolean
+}
+
+export interface TechnologyFrequency {
+  name: string
+  occurrenceCount: number
+  mandatoryCount: number
+  preferredCount: number
+  unspecifiedCount: number
+  metCount: number
+  partialCount: number
+  missingCount: number
+  unverifiedCount: number
+}
+
+export interface ImportanceDistribution {
+  mandatory: number
+  preferred: number
+  unspecified: number
+}
+
+export interface MatchDistribution {
+  met: number
+  partial: number
+  missing: number
+  unverified: number
+}
+
+export interface BulkJobAnalysisResult {
+  selectedCount: number
+  analyzedCount: number
+  notAnalyzedCount: number
+  outdatedCount: number
+  coverageRate: number | null
+  notAnalyzedJobPostings: JobPostingAnalysisStatus[]
+  outdatedJobPostings: JobPostingAnalysisStatus[]
+  importanceDistribution: ImportanceDistribution
+  matchDistribution: MatchDistribution
+  technologyFrequency: TechnologyFrequency[]
+  topSkillGaps: TechnologyFrequency[]
+  disclaimer: string
+}
+
+// --- AI Career Roadmap (FR-07) ---
+
+export type RoadmapTaskStatus = 'PENDING' | 'DONE'
+
+export interface PracticalTask {
+  id: number
+  monthIndex: number
+  description: string
+  status: RoadmapTaskStatus
+  relatedSkillName: string | null
+  relatedProjectName: string | null
+  dueDate: string | null
+}
+
+export interface MonthlyPlan {
+  monthIndex: number
+  objective: string
+  prioritySkills: string[]
+  technicalSubtopics: string[]
+  suggestedPortfolioProjects: string[]
+  completionCriteria: string[]
+  skillGapRationale: string
+  tasks: PracticalTask[]
+  completedTaskCount: number
+  totalTaskCount: number
+}
+
+export interface Roadmap {
+  id: number
+  targetRole: string
+  horizonMonths: number
+  status: AnalysisStatus
+  modelUsed: string
+  promptVersion: string
+  outdated: boolean
+  errorMessage: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  createdAt: string
+  sourceJobPostingIds: number[]
+  months: MonthlyPlan[]
+  completedTaskCount: number
+  totalTaskCount: number
+  progressPercentage: number | null
+  disclaimer: string
+}

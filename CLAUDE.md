@@ -68,15 +68,15 @@ com.careerpilot.common    — config, exception handling, shared DTO/response wr
 com.careerpilot.security  — Spring Security, JWT, tek kullanıcı auth
 com.careerpilot.profile   — UserProfile, Resume, Skill, Project
 com.careerpilot.job       — JobPosting, Application, StatusEvent
-com.careerpilot.analysis  — JobAnalysis, Requirement, Preparation, scoring, CV Optimizer, Interview Prep
+com.careerpilot.analysis  — JobAnalysis, Requirement, Preparation, scoring, CV Optimizer, Interview Prep, Bulk Job Analysis
 com.careerpilot.network   — Contact, Category, Interaction, Referral
 com.careerpilot.calendar  — CalendarEvent query-time aggregation
 com.careerpilot.insights  — Application Insights dinamik hesaplama
-com.careerpilot.roadmap   — Roadmap, RoadmapTask
+com.careerpilot.roadmap   — Roadmap, RoadmapTask, AI Career Roadmap
 com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrulama, cache
 ```
 
-Bağımlılık yönü tek taraflı: `analysis`/`roadmap`/`profile` → `ai`; `calendar`/`insights` → `job`/`network`/`roadmap` (salt okunur). Döngüsel bağımlılık yok.
+Bağımlılık yönü tek taraflı: `analysis`/`roadmap`/`profile` → `ai`; `roadmap` → `analysis` (Bulk Job Analysis özetini ve `ProfileSnapshotBuilder`'ı yeniden kullanmak için, Sprint 3D); `calendar`/`insights` → `job`/`network`/`roadmap` (salt okunur). Döngüsel bağımlılık yok.
 
 ## Raporlama
 

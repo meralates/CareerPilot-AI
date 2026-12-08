@@ -44,6 +44,14 @@ V1/V2/V3/V4 **hiç değiştirilmedi** — Sprint 1'den beri entity-only duran `p
 
 CV Optimizer'ın önbellek anahtarı ilan metni + seçilen Application CV metni + profil özeti + model/prompt sürümü + (varsa) en son Job Analysis'in `cache_key`'inden hesaplanır; Interview Preparation'ınki aynıdır, yalnızca CV sürümü olmadan (ilan metni + profil özeti + model/prompt + varsa analiz). Her ikisi de `getLatest()` çağrıldığında güncel durumla karşılaştırılıp `outdated` işaretlenir — ayrı bir senkronizasyon job'ı yok (query-time, mevcut Calendar/Insights kararıyla tutarlı).
 
+## Sprint 3D: `V6__ai_career_roadmap.sql`
+
+V1-V5 **hiç değiştirilmedi** — Sprint 1'den beri entity-only duran `roadmap` tablosu (hiçbir servis hiç yazmamıştı) AI Career Roadmap (FR-07) için genişletildi; `roadmap_task` tablosunda **hiçbir şema değişikliği yapılmadı** — mevcut sütunları (`topic`/`status`/`linked_skill_id`/`linked_project_id`/`due_date`) zaten "practical tasks"ı birebir karşılıyordu.
+
+- **`roadmap`**: `prompt_version`/`cache_key`/`profile_version_hash`/`status`/`outdated`/`error_message`/`input_tokens`/`output_tokens` — `job_analysis`/`preparation` ile birebir aynı set. `content` (nullable TEXT) ay bazlı betimsel içeriğin (objective/prioritySkills/technicalSubtopics/suggestedPortfolioProjects/completionCriteria/skillGapRationale) JSON serisini tutar — "practical tasks" bilinçli olarak burada DEĞİL, ayrı `roadmap_task` satırlarında tutulur (kullanıcı onları işaretleyebilsin, ilerleme yüzdesi bu satırlardan deterministik hesaplanabilsin diye). `source_job_posting_ids` (nullable TEXT, virgülle ayrılmış kimlikler) — roadmap üretilirken (varsa) dahil edilen Bulk Job Analysis seçimini hem görüntüleme hem outdated kontrolü için saklar.
+- **`roadmap.cache_key` baştan kısmi unique index ile tasarlandı** (`uq_roadmap_cache_key ... WHERE status='SUCCESS'`) — V4/V5'teki desenin aynısı, Sprint 3A'nın tam `UNIQUE` constraint hatası (CHALLENGES.md #19) hiçbir ara adımda tekrarlanmadı.
+- Bulk Job Analysis (FR-06) **hiçbir yeni tablo gerektirmedi** — tamamen mevcut `job_analysis`/`requirement` satırları üzerinden, istek anında (request-time) deterministik olarak hesaplanır ve hiçbir yerde saklanmaz (AI çağrısı içermediği için önbelleğe almanın maliyet avantajı yok; her çağrıda güncel veriyle yeniden hesaplanması ücretsiz ve her zaman tutarlıdır).
+
 ## ERD
 
 ```mermaid
@@ -95,6 +103,9 @@ erDiagram
 ### Preparation: çoklu, opsiyonel bağlam
 `job_posting_id` zorunlu; `job_analysis_id` ve `resume_id` nullable. Bir mülakat rehberi, ayrı bir AI analizi veya belirli bir CV sürümü olmadan da (yalnızca ilan + profil bağlamından) üretilebilir.
 
+### Roadmap: betimsel içerik (JSON) vs sahici görevler (satır)
+Bir ayın betimsel alanları (`objective`/`prioritySkills`/...) `roadmap.content`'te JSON olarak saklanır — bunlar hiç bağımsız sorgulanmadığı için ayrı tablo açmak gereksiz mühendislik karmaşıklığı olurdu. "Practical tasks" ise kasıtlı olarak ayrı `roadmap_task` satırlarıdır: kullanıcı onları işaretleyebilsin (`status`), ilerleme yüzdesi bu satırlardan backend'de deterministik hesaplanabilsin diye. `linked_skill_id`/`linked_project_id`, AI'nin önerdiği bir görev **yalnızca** profildeki mevcut bir Skill/Project'le birebir (büyük/küçük harf duyarsız) ad eşleşmesi varsa doldurulur — eşleşme yoksa `null` kalır, hiçbir zaman yeni bir Skill/Project otomatik oluşturulmaz.
+
 ### Application Insights gerçek başvuru filtresi
 `status = 'SAVED'` olan kayıtlar **henüz başvurulmamış** demektir; Insights hesaplamaları her zaman `status <> 'SAVED'` filtresiyle çalışır. `idx_application_status` bu filtreyi hızlandırır.
 
@@ -131,6 +142,7 @@ Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendis
 - `language (user_profile_id, name)` — aynı kullanıcı aynı dili iki kez kaydedemez.
 - `resume_parse_result (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3A bölümü yukarıda) — `job_analysis.cache_key`'den farklı olarak tam constraint değil.
 - `preparation (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3C bölümü yukarıda); CV Optimizer/Interview Preparation sonuçlarının aynı girdilerle gereksiz AI çağrısı yapmasını önler.
+- `roadmap (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3D bölümü yukarıda); AI Career Roadmap'in aynı hedef/profil/seçim durumuyla gereksiz AI çağrısı yapmasını önler.
 
 ### Enum temsili
 Tüm durum/kategori alanları `VARCHAR + CHECK` ile temsil edilir (native Postgres `ENUM` değil) — yeni bir değer eklemek `ALTER TYPE` yerine sıradan bir migration ile yapılabilir.

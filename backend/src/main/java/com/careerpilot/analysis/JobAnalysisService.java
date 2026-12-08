@@ -161,13 +161,32 @@ public class JobAnalysisService {
 
     @Transactional
     public JobAnalysisResponse getLatest(Long jobPostingId) {
-        JobPosting jobPosting = findJobPosting(jobPostingId);
-        JobAnalysis latest = jobAnalysisRepository
-                .findFirstByJobPostingIdAndStatusOrderByCreatedAtDesc(jobPostingId, AnalysisStatus.SUCCESS)
+        return findLatestIfExists(jobPostingId)
                 .orElseThrow(() -> new ResourceNotFoundException("No AI analysis yet for job posting: " + jobPostingId));
+    }
 
-        refreshOutdatedFlag(jobPosting, latest);
-        return toResponse(latest);
+    /**
+     * {@link #getLatest} ile aynı işi yapar (outdated bayrağını tazeleme dahil) ama hiç analiz
+     * yoksa istisna fırlatmak yerine {@code Optional.empty()} döner. Bulk Job Analysis (FR-06)
+     * gibi BİRDEN FAZLA ilanı tek bir transaction içinde döngüyle kontrol eden çağıranlar için
+     * bu metod zorunludur: {@code getLatest()}'in attığı {@link ResourceNotFoundException},
+     * kendi {@code @Transactional} sınırından geçerken (REQUIRED propagation, aynı fiziksel
+     * transaction'ı paylaşarak) ambient transaction'ı rollback-only olarak işaretler — çağıran
+     * bunu hemen yakalasa bile, transaction zaten "bozulmuş" sayılır ve en sonunda commit
+     * denendiğinde {@code UnexpectedRollbackException} fırlatılır. "Analiz edilmemiş ilan"
+     * burada normal, sık karşılaşılan bir durum olduğu için istisna tabanlı akış kontrolü yerine
+     * bu Optional dönüşü kullanılmalıdır.
+     */
+    @Transactional
+    public Optional<JobAnalysisResponse> findLatestIfExists(Long jobPostingId) {
+        JobPosting jobPosting = findJobPosting(jobPostingId);
+        Optional<JobAnalysis> latest = jobAnalysisRepository
+                .findFirstByJobPostingIdAndStatusOrderByCreatedAtDesc(jobPostingId, AnalysisStatus.SUCCESS);
+        if (latest.isEmpty()) {
+            return Optional.empty();
+        }
+        refreshOutdatedFlag(jobPosting, latest.get());
+        return Optional.of(toResponse(latest.get()));
     }
 
     private void refreshOutdatedFlag(JobPosting jobPosting, JobAnalysis latest) {

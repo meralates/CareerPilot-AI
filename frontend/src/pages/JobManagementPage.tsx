@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/apiClient'
+import { BulkJobAnalysisSection } from '@/features/job/BulkJobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
 
 export default function JobManagementPage() {
@@ -125,6 +126,8 @@ export default function JobManagementPage() {
           </table>
         </div>
       )}
+
+      <BulkJobAnalysisSection />
 
       <JobFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={handleCreate} />
 

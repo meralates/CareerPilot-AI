@@ -21,7 +21,9 @@ import java.util.Set;
  */
 public final class TechnicalScoreCalculator {
 
-    private static final Set<RequirementCategory> TECHNICAL_CATEGORIES =
+    /** Paket-görünür: {@code BulkJobAnalysisService} de "teknoloji/yetkinlik" kapsamını (FR-06)
+     * burayla birebir aynı tutmak için bu sabiti yeniden kullanır. */
+    static final Set<RequirementCategory> TECHNICAL_CATEGORIES =
             Set.of(RequirementCategory.SKILL, RequirementCategory.CERTIFICATION, RequirementCategory.SOFT_SKILL);
 
     private static final int SCALE = 2;

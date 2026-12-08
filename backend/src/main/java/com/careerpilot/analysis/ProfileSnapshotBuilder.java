@@ -151,8 +151,15 @@ public class ProfileSnapshotBuilder {
                     sb.append(" — tech: ").append(project.getTechStack());
                 }
                 if (!project.getRelatedSkills().isEmpty()) {
+                    // relatedSkills bir HashSet — Skill equals/hashCode override etmediği için
+                    // yineleme sırası, aynı veri her yüklendiğinde farklı Skill nesne örneklerinin
+                    // varsayılan (identity tabanlı) hashCode'una bağlı olarak DEĞİŞEBİLİR. Bu metnin
+                    // hash'i (profileVersionHash) tüm AI özelliklerinin önbellek anahtarının bir
+                    // parçası olduğu için, sıralanmamış bir yineleme sahte "outdated" işaretlemelerine
+                    // ve gereksiz yeniden analizlere yol açardı — bkz. docs/CHALLENGES.md.
                     sb.append(" — skills: ").append(project.getRelatedSkills().stream()
                             .map(Skill::getName)
+                            .sorted()
                             .collect(Collectors.joining(", ")));
                 }
                 if (project.getResponsibilities() != null && !project.getResponsibilities().isBlank()) {

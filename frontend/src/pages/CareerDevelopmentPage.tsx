@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CvOptimizerSection } from '@/features/job/CvOptimizerSection'
 import { InterviewPreparationSection } from '@/features/job/InterviewPreparationSection'
 import SkillsTab from '@/features/profile/SkillsTab'
+import { RoadmapSection } from '@/features/roadmap/RoadmapSection'
 
 export default function CareerDevelopmentPage() {
   const [jobs, setJobs] = useState<JobPosting[]>([])
@@ -30,6 +31,10 @@ export default function CareerDevelopmentPage() {
         </p>
       </div>
       <SkillsTab />
+
+      <div className="border-t border-border pt-6">
+        <RoadmapSection />
+      </div>
 
       <div className="space-y-4 border-t border-border pt-6">
         <h2 className="text-lg font-semibold text-foreground">AI Interview &amp; CV Assistant</h2>

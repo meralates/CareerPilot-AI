@@ -192,10 +192,85 @@ En son çalışma rehberini döner; outdated mantığı `GET /api/jobs/{jobId}/a
 
 Toplam: **40 REST uç noktası** (36 + bu 4 yeni).
 
-## Planlanan uç noktalar (Sprint 3D+)
+## Sprint 3D'de eklenen uç noktalar (Bulk Job Analysis — FR-06, AI Career Roadmap — FR-07)
+
+| Modül | Uç noktalar |
+|---|---|
+| **Bulk Job Analysis** | `GET /api/bulk-job-analysis/candidates?search=&seniority=`, `POST /api/bulk-job-analysis` |
+| **AI Career Roadmap** | `POST /api/roadmap?force=`, `GET /api/roadmap`, `PATCH /api/roadmap/tasks/{taskId}/status` |
+
+### `GET /api/bulk-job-analysis/candidates`
+Mevcut `GET /api/jobs` arama filtreleriyle (`search`, `seniority`) ilan listesini döner — her ilan için ayrıca `hasAnalysis`/`outdated` bayrakları eklenir (seçim ekranındaki "Not analyzed"/"Outdated" rozetleri için). **Hiçbir AI çağrısı yapmaz.**
+
+### `POST /api/bulk-job-analysis`
+Kullanıcının seçtiği ilan kimlikleri (`{"jobPostingIds": [1,2,3]}`, boş olamaz) üzerinden, **daha önce çalıştırılmış** `JobAnalysis`/`Requirement` sonuçlarını yeniden kullanarak deterministik bir özet üretir. **Hiçbir AI çağrısı yapmaz** — hiç analiz edilmemiş ilanlar sessizce "analiz edilmemiş" listesine eklenir, otomatik olarak analiz tetiklenmez.
+
+Response `200`:
+```json
+{
+  "selectedCount": 3, "analyzedCount": 2, "notAnalyzedCount": 1, "outdatedCount": 0, "coverageRate": 66.67,
+  "notAnalyzedJobPostings": [ { "jobPostingId": 9, "company": "...", "position": "...", "seniority": null, "hasAnalysis": false, "outdated": false } ],
+  "outdatedJobPostings": [],
+  "importanceDistribution": { "mandatory": 4, "preferred": 2, "unspecified": 0 },
+  "matchDistribution": { "met": 3, "partial": 1, "missing": 2, "unverified": 0 },
+  "technologyFrequency": [
+    { "name": "Java", "occurrenceCount": 2, "mandatoryCount": 2, "preferredCount": 0, "unspecifiedCount": 0,
+      "metCount": 2, "partialCount": 0, "missingCount": 0, "unverifiedCount": 0 }
+  ],
+  "topSkillGaps": [
+    { "name": "Kubernetes", "occurrenceCount": 1, "mandatoryCount": 0, "preferredCount": 1, "unspecifiedCount": 0,
+      "metCount": 0, "partialCount": 0, "missingCount": 1, "unverifiedCount": 0 }
+  ],
+  "disclaimer": "This summary only reflects the job postings you selected..."
+}
+```
+
+**Normalizasyon ve kapsam (FR-06):** `technologyFrequency`/`topSkillGaps`/dağılımlar yalnızca `SKILL`/`CERTIFICATION`/`SOFT_SKILL` kategorilerini kapsar (`TechnicalScoreCalculator.TECHNICAL_CATEGORIES` ile birebir aynı — EXPERIENCE/EDUCATION/LANGUAGE zaten FR-04'te ilan başına ayrı raporlanıyor). Teknoloji adları `TechnologyNormalizer` ile deterministik normalleştirilir (kırp + `Locale.ROOT` ile küçük harf + iç boşlukları tekille — eş anlamlı birleştirme, ör. "Postgres"≈"PostgreSQL", kasıtlı olarak yapılmaz). Aynı teknoloji bir ilan içinde birden fazla gereksinimde geçerse yalnızca en yüksek önem derecesine (MANDATORY > PREFERRED > UNSPECIFIED) sahip olan temsilci sayılır — "aynı teknoloji bir ilanda yalnızca bir kez sayılsın" kuralı. `topSkillGaps`, `missingCount + partialCount` değerine göre sıralanmış, en fazla 15 teknolojilik bir alt kümedir.
+
+Hata durumları: `400` (boş `jobPostingIds` listesi).
+
+### `POST /api/roadmap`
+Hedef pozisyon (profilde zorunlu), doğrulanmış profil özeti (yetkinlik+seviye+portföy) ve — opsiyonel body alanı `{"jobPostingIds": [...]}` ile — bir Bulk Job Analysis özetini AI'ye göndererek sabit **6 aylık** bir gelişim planı üretir. `jobPostingIds` boş/omit edilebilir — toplu ilan analizi roadmap için zorunlu değildir. Aynı hedef/profil/seçim durumu için önceden başarılı bir sonuç varsa (ve `force=true` verilmemişse) AI tekrar çağrılmadan önbellekten döner.
+
+Response `200`:
+```json
+{
+  "id": 1, "targetRole": "Senior Backend Engineer", "horizonMonths": 6, "status": "SUCCESS",
+  "modelUsed": "...", "promptVersion": "v1", "outdated": false, "errorMessage": null,
+  "inputTokens": 800, "outputTokens": 600, "createdAt": "2026-12-08T...",
+  "sourceJobPostingIds": [],
+  "months": [
+    { "monthIndex": 1, "objective": "Strengthen Kubernetes fundamentals",
+      "prioritySkills": ["Kubernetes"], "technicalSubtopics": ["Deployments", "Services"],
+      "suggestedPortfolioProjects": ["A small microservice with health checks"],
+      "completionCriteria": ["Can explain rollout strategies"],
+      "skillGapRationale": "Profile shows Kubernetes at a beginner level",
+      "tasks": [
+        { "id": 10, "monthIndex": 1, "description": "Deploy the Order Service project on a local Kubernetes cluster",
+          "status": "PENDING", "relatedSkillName": "Kubernetes", "relatedProjectName": "Order Service", "dueDate": null }
+      ],
+      "completedTaskCount": 0, "totalTaskCount": 1 }
+  ],
+  "completedTaskCount": 0, "totalTaskCount": 7, "progressPercentage": 0.0,
+  "disclaimer": "This is a self-directed study plan grounded in your verified profile data. Completing it does not count as professional work experience and does not guarantee being hired. Skill levels in your profile are only ever changed by you, never automatically."
+}
+```
+
+**Veri modeli (FR-07):** Her ayın betimsel içeriği (`objective`/`prioritySkills`/`technicalSubtopics`/`suggestedPortfolioProjects`/`completionCriteria`/`skillGapRationale`) doğrulanmış JSON olarak `Roadmap.content`'te saklanır. "Practical tasks" ise ayrı, sahici `RoadmapTask` satırlarıdır — kullanıcı bunları `PATCH .../tasks/{taskId}/status` ile işaretleyebilsin diye. Bir görev, AI'nin önerdiği `relatedSkillName`/`relatedProjectName` **yalnızca** profildeki MEVCUT bir Skill/Project adıyla (büyük/küçük harf duyarsız) birebir eşleşirse ilgili kayda bağlanır — eşleşme yoksa `null` kalır, **asla yeni bir Skill/Project otomatik oluşturulmaz** (yetkinlik seviyeleri kullanıcı onayı olmadan hiçbir zaman değişmez). `progressPercentage` her zaman backend'de, güncel `RoadmapTask` satırlarından hesaplanır — hiçbir zaman saklanmaz.
+
+Hata durumları: `400` (profilde hedef pozisyon yok), `503`/`429`/`504`/`502` (AI altyapı hataları).
+
+### `GET /api/roadmap`
+En son planı döner; outdated mantığı diğer AI özellikleriyle aynıdır (güncel hedef pozisyon + profil + — varsa — Bulk Job Analysis özeti yeniden hesaplanıp saklanan `cacheKey` ile karşılaştırılır). Hiç üretilmemişse `404`.
+
+### `PATCH /api/roadmap/tasks/{taskId}/status`
+Body: `{"status": "DONE"}` veya `{"status": "PENDING"}`. Güncellenen görevin ait olduğu tam `Roadmap` yanıtını (yeniden hesaplanmış `progressPercentage` ile) döner.
+
+Toplam: **45 REST uç noktası** (40 + bu 5 yeni: 2 Bulk Job Analysis + 3 AI Career Roadmap).
+
+## Planlanan uç noktalar (Sprint 3E+)
 
 | Modül | Taban yol (öneri) |
 |---|---|
 | Calendar | `/api/calendar` (query-time aggregation, salt okunur + manuel etkinlik CRUD) |
 | Insights | `/api/insights` (salt okunur, dinamik hesaplama) |
-| Roadmap | `/api/roadmaps` |
