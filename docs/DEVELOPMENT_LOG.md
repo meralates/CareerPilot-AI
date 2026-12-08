@@ -54,3 +54,41 @@ Kullanıcı önceki mavi/lavanta paletini reddedip kesinleşmiş bir tasarım ki
 - Profile/Job/Network/Analysis/Roadmap modüllerinin repository/service/controller katmanları (yalnızca entity + şema hazır).
 - AI (`ai` modülü) implementasyonu — OpenRouter client, prompt template, cache.
 - PDF metin çıkarma (PDFBox bağımlılığı eklendi, kullanım kodu yok).
+
+## 2026-12-07/08 — Sprint 2: Core Features (Personal Workspace, Job & Application, Network Hub)
+
+### Sprint 1 yerel commit
+Sprint 2'ye başlamadan önce Sprint 1 kapsamı (altyapı, güvenlik sertleştirmeleri, Sage & Sand tasarım sistemi) tek bir yerel commit olarak kaydedildi: `feat: complete sprint 1 infrastructure and design system` (push/deploy yapılmadı — kullanıcı onayı bekleniyor).
+
+### Backend
+- Flyway `V2__profile_details_and_resume_storage.sql` (V1 hiç değiştirilmedi — bkz. `docs/DATABASE.md`): `education`, `work_experience`, `certificate` tabloları; `skill`/`project`/`resume`/`job_posting` üzerinde yeni sütun ve constraint'ler; 5 varsayılan network kategorisi seed.
+- `profile`, `job`, `network` modüllerinin tam DTO/Service/Repository/Controller katmanları yazıldı — toplam **31 REST uç noktası** (bkz. `docs/API.md`).
+- CV yönetimi: PDFBox ile metin çıkarma (`ResumeTextExtractor`, okunamayan PDF'ler manuel giriş'e düşer), UUID tabanlı kalıcı dosya depolama (`ResumeStorageService`, path-traversal korumalı), Master/Application CV bağımsız versiyonlama.
+- İş/başvuru takibi: 7 sabit durum (`SAVED…WITHDRAWN`), serbest sıralı geçiş, her değişiklikte otomatik `StatusEvent`; `firstResponseAt`/`interviewDates` ayrı sütun olarak tutulmaz, `StatusEvent` geçmişinden türetilir.
+- Network Hub: 5 varsayılan + kullanıcı tanımlı kategoriler (çoka-çok), kişi↔iş ilanı çapraz bağlantısı (`JobPostingContactsService.findContactsAtSameCompany`), `job`→`network` tek yönlü bağımlılık (döngüsel bağımlılık yok — `Referral` entity'sinde `applicationId` kasıtlı olarak yok).
+- Testler: `ProfileModuleTest` (12), `JobModuleTest` (5), `JobNetworkCrossLinkTest` (1), `NetworkModuleTest` (6) + mevcut `AuthControllerTest` (6) + `CareerPilotBackendApplicationTests` (1) — **31/31 geçti**.
+
+### Frontend
+- Genel altyapı: `createCrudApi<T>()` fabrika fonksiyonu, `useAsyncList()` hook'u, `ToastProvider`, yeni shadcn/ui bileşenleri (`dialog`, `select`, `tabs`, `confirm-dialog`, `badge`, `empty-state`, `spinner`) — tamamı Sage & Sand token setiyle, hardcoded renk yok.
+- 6 sekmeli Profil sayfası (Overview/Education/Experience/Certificates/Portfolio/Resumes), Career Development (yetkinlik+öğrenme takibi), Job Management + iş ilanı detay sayfası (aynı şirket kişileri, başvuru durumu/geçmişi), Network Hub + kişi detay sayfası (etkileşim/referans geçmişi).
+- Testler: `NetworkHubPage.test.tsx`, `JobManagementPage.test.tsx` eklendi — toplam **6/6 geçti**; `npm run build` başarılı.
+
+### Canlı E2E doğrulama (Sprint 2D, gerçek Docker stack üzerinde)
+Kullanıcının istediği 10 akışın tamamı, gerçek kullanıcı şifresi bilinmediği için yerel olarak üretilen (kullanıcının gerçek kimlik bilgisiyle **hiçbir ilgisi olmayan**, yalnızca test amaçlı) bir JWT ile tarayıcı/`curl` üzerinden tek tek doğrulandı: profil+CV, proje+yetkinlik ilişkisi, yetkinlik/hedef güncelleme, ilan+başvuru oluşturma, durum değişikliği+geçmiş, network kişisi+kategori, aynı şirket kişileri, referans bağlama, sayfa yenileme + **tam `docker compose restart`** sonrası veri kalıcılığı, ve yetkisiz/hatalı-veri/geçersiz-PDF senaryoları. Bu geçiş sırasında iki gerçek üretim hatası bulunup düzeltildi (bkz. `docs/CHALLENGES.md` #13, #14).
+
+### Bilinen eksik (gap, Sprint 2 kapsamı dışı bırakıldı)
+`ApplicationFormDialog` yalnızca oluşturma modunu destekliyordu — mevcut bir başvurunun CV/referans/notlarının sonradan düzenlenmesi yoktu. **2026-12-08 kapanış geçişinde giderildi** (bkz. aşağıdaki bölüm, madde 1).
+
+## 2026-12-08 — Sprint 2 kapanış geçişi (kullanıcı talebiyle, commit öncesi son kontrol)
+
+Kullanıcı Sprint 2 raporunu inceleyip genel geliştirmeleri onayladı, ancak kapatmadan önce 9 maddelik ek bir doğrulama/düzeltme listesi talep etti. Yapılanlar:
+
+1. **Edit Application özelliği tamamlandı.** `ApplicationFormDialog` artık bir `application` prop'u aldığında düzenleme modunda açılıyor (CV, referans, kaynak, başvuru tarihi, notlar önceden dolu; Status alanı **hiç gösterilmiyor**). `JobDetailPage`'e her başvuru satırına bir "Edit" butonu eklendi. Bu sırada gerçek bir backend hatası bulundu ve düzeltildi: `ApplicationService.update()` durumu sessizce değiştirip geçmişe event eklemeden bırakıyordu (bkz. `docs/CHALLENGES.md` #16). Tarayıcıda canlı doğrulandı: not/tarih düzenlendi, durum geçmişi değişmedi.
+2. **Master CV ↔ Application CV ayrımı doğrulandı.** Gerçek, LibreOffice ile üretilmiş iki ayrı PDF (Master + Application) yüklendi; bağımsız versiyonlama (`v1..v3` Master, `v1..v2` Application) ve `Application.resumeId` üzerinden belirli bir Application CV sürümünün bir başvuruya bağlanması canlı API ile doğrulandı.
+3. **Gerçek PDF E2E testi.** Bu sırada ikinci gerçek bir hata bulundu: Docker named volume'un (`careerpilot_resume_storage`) kök dizini `root:root` sahipliğindeydi, uygulama root olmayan `careerpilot` kullanıcısıyla çalıştığı için her gerçek dosya yazma `Permission denied` ile başarısız oluyordu (bkz. `docs/CHALLENGES.md` #15 — bu yol daha önce yalnızca mock/bellek-içi testlerle dolaylı doğrulanmıştı, hiç canlı test edilmemişti). `Dockerfile`'da kalıcı olarak düzeltildi. Düzeltme sonrası: gerçek PDF yükleme ✅, PDFBox metin çıkarımı ✅, kimlik doğrulamasız indirme 401 ✅, kimlik doğrulamalı indirme orijinal dosyayla byte-byte özdeş ✅, tam `docker compose restart` sonrası dosyalar değişmeden okunabiliyor ✅.
+4. **`firstResponseAt` kanıtsız üretilmiyor — doğrulandı.** Kod incelemesi: `ApplicationResponse.from()` bu alanı yalnızca `statusHistory`'den (salt `StatusEvent` kayıtlarından) türetiyor; `statusHistory` yalnızca `ApplicationService.create()`/`changeStatus()` tarafından, yalnızca kullanıcının açıkça tetiklediği isteklerle doldurulur. Kod tabanının tamamında `@Scheduled`/`@Async`/e-posta/webhook entegrasyonu olmadığı `grep` ile doğrulandı. Mevcut `JobModuleTest.firstResponseDateIsDerivedNotStoredDirectly` testi zaten bu davranışı regresyona karşı koruyor.
+5. **İki regresyon testi eklendi** (toplam 31→34): `JobModuleTest.searchWithoutAnyQueryParametersDoesNotFail`, `NetworkModuleTest.contactListWithoutAnyQueryParametersDoesNotFail` (null arama parametresi hatası için), `ProfileModuleTest.listEndpointsSucceedOnFreshProfileWithoutExplicitCreation` (readOnly-transaction hatası için, tüm etkilenen servisleri tek testte kapsıyor).
+6. **Test verisi temizliği.** Bu ve önceki oturumda E2E doğrulama için oluşturulan, açıkça kurgusal olan kayıtlar silindi: sahte iş ilanı ("Google — Backend Software Engineer" + 2 başvurusu, cascade ile), sahte network kişisi ("Ayşe Yılmaz"), ve bu kapanış geçişinde yüklenen 4 test PDF'i (fiziksel dosyalarıyla birlikte). **Silinmedi** (gerçek kullanıcı verisiyle ayırt edilemediği için, bilinçli olarak): profil adı/hedef pozisyonu, tek manuel-giriş CV kaydı, "Spring Boot" yetkinlik kaydı, "CareerPilot AI" proje kaydı — bunlar kullanıcının gerçekten tutmak isteyebileceği, kendi projesine/geçmişine dair makul içerikler.
+7. **Testler yeniden çalıştırıldı:** Backend 34/34 ✅, Frontend 6/6 ✅, `npm run build` ✅ (tip kontrolü dahil).
+8. **Git sır taraması:** `.env` izlenmiyor, hiçbir gerçek JWT secret/BCrypt hash/API anahtarı/PDF dosyası değişikliklere dahil değil (yalnızca kaynak kod + dokümantasyon).
+9. Bu bölüm + `docs/CHALLENGES.md` (#15, #16) + `docs/sprint-reports/sprint-02.md` güncellendi.

@@ -1,0 +1,6 @@
+# "test" Spring profili: gerçek geliştirme veritabanından (careerpilot) tamamen izole,
+# ayrı bir veritabanına (careerpilot_test) bağlanır. Testler hiçbir zaman gerçek kişisel
+# veriye dokunmaz. Diğer tüm ayarlar (Flyway, JPA, güvenlik) ana application.yml'den miras alınır.
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/careerpilot_test

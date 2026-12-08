@@ -12,7 +12,9 @@ RUN ./mvnw -q clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --create-home --shell /usr/sbin/nologin careerpilot
+RUN useradd --system --create-home --shell /usr/sbin/nologin careerpilot \
+    && mkdir -p /data/resumes \
+    && chown -R careerpilot:careerpilot /data
 COPY --from=builder /app/target/*.jar app.jar
 USER careerpilot
 EXPOSE 8080

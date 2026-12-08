@@ -9,6 +9,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "skill", uniqueConstraints = {
@@ -22,6 +23,9 @@ public class Skill extends BaseEntity {
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;
+
+    @Column(name = "category", length = 100)
+    private String category;
 
     /** 0 (Not Started) .. 5 (Expert) — bkz. proje dokümanı FR-12. */
     @Column(name = "current_level", nullable = false)
@@ -37,6 +41,12 @@ public class Skill extends BaseEntity {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "learning_goal", columnDefinition = "TEXT")
+    private String learningGoal;
+
+    @Column(name = "target_date")
+    private LocalDate targetDate;
+
     public UserProfile getUserProfile() {
         return userProfile;
     }
@@ -51,6 +61,14 @@ public class Skill extends BaseEntity {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public short getCurrentLevel() {
@@ -83,5 +101,21 @@ public class Skill extends BaseEntity {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getLearningGoal() {
+        return learningGoal;
+    }
+
+    public void setLearningGoal(String learningGoal) {
+        this.learningGoal = learningGoal;
+    }
+
+    public LocalDate getTargetDate() {
+        return targetDate;
+    }
+
+    public void setTargetDate(LocalDate targetDate) {
+        this.targetDate = targetDate;
     }
 }

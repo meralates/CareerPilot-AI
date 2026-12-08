@@ -3,6 +3,8 @@ package com.careerpilot.job;
 import com.careerpilot.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,8 +25,9 @@ public class JobPosting extends BaseEntity {
     @Column(name = "location", length = 150)
     private String location;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "work_mode", length = 30)
-    private String workMode;
+    private WorkMode workMode;
 
     @Column(name = "url", length = 500)
     private String url;
@@ -70,11 +73,11 @@ public class JobPosting extends BaseEntity {
         this.location = location;
     }
 
-    public String getWorkMode() {
+    public WorkMode getWorkMode() {
         return workMode;
     }
 
-    public void setWorkMode(String workMode) {
+    public void setWorkMode(WorkMode workMode) {
         this.workMode = workMode;
     }
 

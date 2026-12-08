@@ -2,6 +2,15 @@
 
 Şema: `backend/src/main/resources/db/migration/V1__init_schema.sql` (Flyway). Bu doküman o migration'ın okunabilir özetidir — şema değiştiğinde önce migration, sonra bu doküman güncellenir.
 
+## Sprint 2: `V2__profile_details_and_resume_storage.sql`
+
+V1 **hiç değiştirilmedi** (kullanıcı kuralı: "uygulanmış migration dosyaları asla değiştirilmez") — tüm Sprint 2 şema ihtiyaçları ek bir migration ile karşılandı:
+
+- **Yeni tablolar**: `education`, `work_experience`, `certificate` (hepsi `user_profile_id` FK `ON DELETE CASCADE`).
+- **Yeni sütunlar**: `skill.learning_goal/target_date/category`, `project.responsibilities`, `resume.storage_key/content_type/file_size_bytes` (fiziksel PDF dosyasına referans — bkz. `ResumeStorageService`).
+- **Yeni constraint**: `job_posting.work_mode` için `CHECK (work_mode IN ('REMOTE','HYBRID','ON_SITE') OR work_mode IS NULL)`.
+- **Seed data**: `category` tablosuna 5 varsayılan network kategorisi (`ON CONFLICT (name) DO NOTHING` ile — tekrar çalıştırılabilir).
+
 ## ERD
 
 ```mermaid

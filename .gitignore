@@ -6,6 +6,8 @@
 # --- Backend (Maven/Spring Boot) ---
 backend/target/
 backend/.mvn/wrapper/maven-wrapper.jar
+# Yerel geliştirmede ResumeStorageService'in oluşturduğu kalıcı dosya deposu (Docker'da volume).
+backend/data/
 
 # --- Frontend (Node/Vite) ---
 frontend/node_modules/

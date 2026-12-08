@@ -39,6 +39,9 @@ public class Project extends BaseEntity {
     @Column(name = "architecture_notes", columnDefinition = "TEXT")
     private String architectureNotes;
 
+    @Column(name = "responsibilities", columnDefinition = "TEXT")
+    private String responsibilities;
+
     @Column(name = "challenges", columnDefinition = "TEXT")
     private String challenges;
 
@@ -101,6 +104,14 @@ public class Project extends BaseEntity {
 
     public void setArchitectureNotes(String architectureNotes) {
         this.architectureNotes = architectureNotes;
+    }
+
+    public String getResponsibilities() {
+        return responsibilities;
+    }
+
+    public void setResponsibilities(String responsibilities) {
+        this.responsibilities = responsibilities;
     }
 
     public String getChallenges() {

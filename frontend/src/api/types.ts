@@ -1,0 +1,288 @@
+// Backend DTO'larıyla birebir eşleşen tipler (bkz. docs/API.md).
+
+export interface EntitySummary {
+  id: number
+  name: string
+}
+
+// --- Profile ---
+
+export interface Profile {
+  id: number
+  fullName: string
+  targetPosition: string | null
+  updatedAt: string
+}
+
+export interface ProfileUpdateInput {
+  fullName: string
+  targetPosition?: string | null
+}
+
+// --- Education ---
+
+export interface Education {
+  id: number
+  institution: string
+  degree: string | null
+  fieldOfStudy: string | null
+  startDate: string | null
+  endDate: string | null
+  description: string | null
+}
+
+export type EducationInput = Omit<Education, 'id'>
+
+// --- Work experience ---
+
+export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'INTERNSHIP' | 'FREELANCE' | 'CONTRACT'
+
+export interface WorkExperience {
+  id: number
+  company: string
+  title: string
+  employmentType: EmploymentType
+  startDate: string | null
+  endDate: string | null
+  current: boolean
+  description: string | null
+}
+
+export type WorkExperienceInput = Omit<WorkExperience, 'id'>
+
+// --- Certificate ---
+
+export interface Certificate {
+  id: number
+  name: string
+  issuingOrganization: string | null
+  issueDate: string | null
+  expiryDate: string | null
+  credentialUrl: string | null
+}
+
+export type CertificateInput = Omit<Certificate, 'id'>
+
+// --- Skill ---
+
+export type LearningStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
+
+export interface SkillResource {
+  id?: number
+  title: string
+  url: string | null
+  notes: string | null
+}
+
+export interface Skill {
+  id: number
+  name: string
+  category: string | null
+  currentLevel: number
+  targetLevel: number
+  learningStatus: LearningStatus
+  notes: string | null
+  learningGoal: string | null
+  targetDate: string | null
+  resources: SkillResource[]
+  relatedProjects: EntitySummary[]
+}
+
+export interface SkillInput {
+  name: string
+  category?: string | null
+  currentLevel: number
+  targetLevel: number
+  learningStatus: LearningStatus
+  notes?: string | null
+  learningGoal?: string | null
+  targetDate?: string | null
+  resources: SkillResource[]
+}
+
+// --- Project ---
+
+export type ProjectStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED'
+
+export interface Project {
+  id: number
+  name: string
+  description: string | null
+  status: ProjectStatus
+  techStack: string | null
+  architectureNotes: string | null
+  responsibilities: string | null
+  challenges: string | null
+  evidenceUrl: string | null
+  demoUrl: string | null
+  relatedSkills: EntitySummary[]
+}
+
+export interface ProjectInput {
+  name: string
+  description?: string | null
+  status: ProjectStatus
+  techStack?: string | null
+  architectureNotes?: string | null
+  responsibilities?: string | null
+  challenges?: string | null
+  evidenceUrl?: string | null
+  demoUrl?: string | null
+  relatedSkillIds: number[]
+}
+
+// --- Resume ---
+
+export type ResumeType = 'MASTER' | 'APPLICATION'
+
+export interface Resume {
+  id: number
+  type: ResumeType
+  sourceFileName: string | null
+  hasFile: boolean
+  textExtracted: boolean
+  extractedText: string | null
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+// --- Job posting ---
+
+export type WorkMode = 'REMOTE' | 'HYBRID' | 'ON_SITE'
+
+export interface JobPosting {
+  id: number
+  company: string
+  position: string
+  seniority: string | null
+  location: string | null
+  workMode: WorkMode | null
+  url: string | null
+  fullText: string
+  salary: number | null
+  deadline: string | null
+  createdAt: string
+}
+
+export interface JobPostingInput {
+  company: string
+  position: string
+  seniority?: string | null
+  location?: string | null
+  workMode?: WorkMode | null
+  url?: string | null
+  fullText: string
+  salary?: number | null
+  deadline?: string | null
+}
+
+export interface PagedResponse<T> {
+  items: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+// --- Application ---
+
+export type ApplicationSource = 'LINKEDIN' | 'CAREER_SITE' | 'NETWORK' | 'DIRECT_CV' | 'OTHER'
+export type ApplicationStatus =
+  | 'SAVED'
+  | 'APPLIED'
+  | 'ASSESSMENT'
+  | 'INTERVIEW'
+  | 'OFFER'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+
+export interface StatusEvent {
+  id: number
+  status: ApplicationStatus
+  eventAt: string
+  notes: string | null
+}
+
+export interface Application {
+  id: number
+  jobPostingId: number
+  resumeId: number | null
+  referralContactId: number | null
+  source: ApplicationSource
+  appliedDate: string | null
+  status: ApplicationStatus
+  notes: string | null
+  firstResponseAt: string | null
+  interviewDates: string[]
+  statusHistory: StatusEvent[]
+}
+
+export interface ApplicationInput {
+  jobPostingId: number
+  resumeId?: number | null
+  referralContactId?: number | null
+  source: ApplicationSource
+  appliedDate?: string | null
+  status: ApplicationStatus
+  notes?: string | null
+}
+
+// --- Network ---
+
+export type ContactStatus = 'NOT_CONTACTED' | 'CONTACTED' | 'IN_CONVERSATION' | 'INACTIVE'
+export type ReferralStatus = 'NOT_REQUESTED' | 'REQUESTED' | 'PROVIDED' | 'DECLINED'
+
+export interface Category {
+  id: number
+  name: string
+}
+
+export interface Contact {
+  id: number
+  fullName: string
+  company: string | null
+  title: string | null
+  university: string | null
+  graduationYear: number | null
+  linkedinUrl: string | null
+  email: string | null
+  phone: string | null
+  contactStatus: ContactStatus
+  referralStatus: ReferralStatus
+  notes: string | null
+  categories: Category[]
+}
+
+export interface ContactInput {
+  fullName: string
+  company?: string | null
+  title?: string | null
+  university?: string | null
+  graduationYear?: number | null
+  linkedinUrl?: string | null
+  email?: string | null
+  phone?: string | null
+  contactStatus: ContactStatus
+  referralStatus: ReferralStatus
+  notes?: string | null
+  categoryIds: number[]
+}
+
+export interface Interaction {
+  id: number
+  interactionDate: string
+  followUpDate: string | null
+  notes: string | null
+}
+
+export type InteractionInput = Omit<Interaction, 'id'>
+
+export interface Referral {
+  id: number
+  status: ReferralStatus
+  referralDate: string | null
+  notes: string | null
+}
+
+export type ReferralInput = Omit<Referral, 'id'>

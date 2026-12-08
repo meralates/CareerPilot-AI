@@ -23,24 +23,35 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+function buildHeaders(body: unknown): Headers {
+  const headers = new Headers()
+  // FormData (dosya yükleme) için Content-Type'ı tarayıcı kendi sınır (boundary) değeriyle
+  // otomatik ayarlamalıdır — burada elle JSON'a zorlamak isteği bozar.
+  if (!(body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
   const token = getStoredToken()
-  const headers = new Headers(init.headers)
-  headers.set('Content-Type', 'application/json')
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }
+  return headers
+}
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
-
+async function handleErrorResponse(response: Response): Promise<never> {
   if (response.status === 401) {
     clearStoredToken()
-    throw new ApiError(401, 'Oturum süresi doldu, lütfen yeniden giriş yapın.')
+    throw new ApiError(401, 'Your session has expired. Please sign in again.')
   }
+  const body = await response.json().catch(() => null)
+  throw new ApiError(response.status, body?.message ?? 'An unexpected error occurred.')
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = buildHeaders(init.body)
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new ApiError(response.status, body?.message ?? 'Beklenmeyen bir hata oluştu.')
+    await handleErrorResponse(response)
   }
 
   if (response.status === 204) {
@@ -48,4 +59,16 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   return (await response.json()) as T
+}
+
+/** Dosya indirme/görüntüleme için — ör. CV PDF'i. */
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  const headers = buildHeaders(undefined)
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+
+  if (!response.ok) {
+    await handleErrorResponse(response);
+  }
+
+  return response.blob()
 }

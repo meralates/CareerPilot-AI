@@ -1,6 +1,7 @@
 package com.careerpilot.common;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -8,8 +9,16 @@ import jakarta.persistence.MappedSuperclass;
 import java.time.Instant;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * {@code @EnableJpaAuditing} (bkz. {@link JpaAuditingConfig}) tek başına yeterli değildir —
+ * {@code @CreatedDate}/{@code @LastModifiedDate} callback'lerinin tetiklenmesi için her
+ * entity'nin (burada mapped superclass üzerinden tek seferde) bu listener'a sahip olması
+ * gerekir; aksi halde created_at/updated_at sütunları null kalır.
+ */
 @MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
 public abstract class BaseEntity {
 
     @Id

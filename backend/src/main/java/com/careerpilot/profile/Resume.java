@@ -36,6 +36,16 @@ public class Resume extends BaseEntity {
     @Column(name = "version", nullable = false)
     private int version;
 
+    /** Diskteki fiziksel dosya adı (UUID tabanlı) — kullanıcıya gösterilen {@link #sourceFileName}'den ayrıdır. */
+    @Column(name = "storage_key", length = 255)
+    private String storageKey;
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "file_size_bytes")
+    private Long fileSizeBytes;
+
     public UserProfile getUserProfile() {
         return userProfile;
     }
@@ -74,5 +84,29 @@ public class Resume extends BaseEntity {
 
     public void setVersion(int version) {
         this.version = version;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    public void setStorageKey(String storageKey) {
+        this.storageKey = storageKey;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
+    }
+
+    public Long getFileSizeBytes() {
+        return fileSizeBytes;
+    }
+
+    public void setFileSizeBytes(Long fileSizeBytes) {
+        this.fileSizeBytes = fileSizeBytes;
     }
 }

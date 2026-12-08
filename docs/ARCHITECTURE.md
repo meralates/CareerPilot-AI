@@ -21,9 +21,9 @@ Frontend ile backend arasında kalıcı oturum yoktur: kimlik doğrulama statele
 ## Backend: package-by-feature modülleri
 
 ```
-com.careerpilot.common    — BaseEntity, ApiError, GlobalExceptionHandler, OpenApiConfig, JPA auditing
+com.careerpilot.common    — BaseEntity, ApiError, GlobalExceptionHandler, JacksonConfig, PagedResponse, OpenApiConfig, JPA auditing
 com.careerpilot.security  — JWT auth, SecurityConfig, tek kullanıcılı login
-com.careerpilot.profile   — UserProfile, Resume, Skill, SkillResource, Project
+com.careerpilot.profile   — UserProfile, Education, WorkExperience, Certificate, Resume (+PDF depolama/çıkarma), Skill, SkillResource, Project
 com.careerpilot.job       — JobPosting, Application, StatusEvent
 com.careerpilot.network   — Contact, Category, Interaction, Referral
 com.careerpilot.analysis  — JobAnalysis, Requirement, Preparation
@@ -47,7 +47,11 @@ profile  ──▶ ai (PDF ayrıştırma, Sprint 3)
 Hiçbir modül kendisine bağımlı olan bir modüle geri referans vermez (örn. `network`, `job`'u bilmez — bkz. [DATABASE.md](DATABASE.md) "Job ↔ Network döngüsel bağımlılığının önlenmesi").
 
 ### Katman sırası (her modül içinde)
-`controller → service → repository (Spring Data JPA) → entity`. Sprint 1 kapsamında yalnızca `security` modülünün tam katmanı (controller/service/filter) mevcuttur; diğer modüllerde yalnızca entity + Flyway şeması vardır (Hibernate `ddl-auto: validate` ile doğrulanmıştır) — repository/service/controller katmanları Sprint 2'de eklenecektir.
+`controller → service → repository (Spring Data JPA) → entity`. Sprint 2 itibarıyla `profile`, `job` ve `network` modüllerinin tam katmanı (controller/service/repository/DTO) mevcuttur — toplam 31 REST uç noktası (bkz. [API.md](API.md)). `analysis`, `calendar`, `insights`, `roadmap`, `ai` hâlâ yalnızca entity/package-info seviyesindedir (Sprint 3).
+
+**Transaction gotcha'sı**: tek-kullanıcılı profil deseni (`ProfileService.getOrCreateProfile()`) gerektiğinde satırı lazy olarak oluşturur (INSERT). Bu metodu doğrudan veya dolaylı çağıran hiçbir servis metodu `@Transactional(readOnly = true)` **olamaz** — aksi halde "cannot execute INSERT in a read-only transaction" hatası alınır (Spring'in `REQUIRED` propagation'ı iç çağrıyı dıştaki salt-okunur fiziksel transaction'a katar). Bu yüzden `profile` paketindeki tüm servis metodları salt `@Transactional`'dır.
+
+**JPQL null-parametre gotcha'sı**: `WHERE (:search IS NULL OR LOWER(x) LIKE LOWER(CONCAT('%',:search,'%')))` deseninde `:search` null gönderildiğinde PostgreSQL JDBC sürücüsü parametre tipini çıkaramaz ve `function lower(bytea) does not exist` hatası verir. Çözüm: `CAST(:search AS string)` (bkz. `JobPostingRepository`, `ContactRepository`) — parametre tipini açıkça belirtir, null olsa bile.
 
 ## Kimlik doğrulama akışı
 
@@ -74,6 +78,7 @@ Açık endpoint'ler: `/api/auth/login`, `/actuator/health`, `/v3/api-docs/**`, `
 - **PostgreSQL**: `postgres:16-alpine`, host portu **5433** (yerel Postgres.app 5432 kullandığı için).
 - **Docker network**: özel subnet (`10.89.42.0/24`) tanımlanmıştır — bu makinede diğer projelerin ağları Docker'ın varsayılan adres havuzunu doldurduğu için (bkz. `docs/decisions/0003-docker-network-subnet.md`).
 - **Sırlar**: `.env` (gitignore'da) → `docker-compose.yml` ortam değişkenleri → Spring `application.yml` placeholder'ları. Hiçbir sır kaynak kodda veya migration'da yoktur.
+- **CV dosya depolama**: yüklenen PDF'ler UUID tabanlı fiziksel dosya adlarıyla, adlandırılmış bir Docker volume'da (`careerpilot_resume_storage` → `/data/resumes`) kalıcı olarak saklanır (container yeniden oluşturulsa da korunur). Dosyalara yalnızca kimlik doğrulamalı `GET /api/resumes/{id}/file` üzerinden erişilir — hiçbir zaman statik/public bir yoldan servis edilmez. `ResumeStorageService.resolveSafely()` path-traversal'a karşı dosya yolunu `rootDirectory` ile sınırlar.
 
 ## Çalıştırma
 
