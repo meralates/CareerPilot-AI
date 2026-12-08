@@ -25,6 +25,14 @@ CREATE UNIQUE INDEX uq_resume_parse_result_cache_key ON resume_parse_result (cac
 ```
 Bu, yalnızca **başarılı** sonuçların önbellek olarak eşsiz olmasını sağlar (aynı resume/model/prompt için gereksiz AI çağrısını önler) ve başarısız bir denemenin aynı girdilerle yeniden denenmesini **hiçbir zaman** engellemez — tam bir `UNIQUE` constraint bu ikinci davranışı (retry) kıracaktı.
 
+## Sprint 3B: `V4__job_analysis_scoring.sql`
+
+V1/V2/V3 **hiç değiştirilmedi** — Sprint 1'den beri entity-only duran `job_analysis`/`requirement` tabloları AI iş ilanı uyumluluk analizi (FR-04) için genişletildi:
+
+- **`job_analysis`**: `status` (`SUCCESS`/`FAILED`), `outdated` (ilan/profil o analizden sonra değiştiyse `true`), `error_message`/`input_tokens`/`output_tokens` (bkz. `resume_parse_result` ile aynı desen), ve `experience_eligibility`/`education_eligibility`/`language_eligibility` (her biri `RequirementMatchStatus` değerlerinden biri veya `null` — o kategoride hiç zorunlu gereksinim yoksa).
+- **`job_analysis.cache_key` tam `UNIQUE`'den kısmi unique index'e geçti** — `uq_job_analysis_cache_key ON job_analysis (cache_key) WHERE status = 'SUCCESS'` (`resume_parse_result`'ın V3'teki deseniyle birebir aynı). Bu, Sprint 3A'da gerçek bir API çağrısıyla bulunan `resume_parse_result` hatasının (bkz. `docs/CHALLENGES.md` #19) burada hiç yaşanmamasını sağladı: tam bir `UNIQUE` constraint hem başarısız bir denemenin yeniden denenmesini engeller hem de force re-analysis'te aynı transaction içinde delete+insert flush sırası çatışmasına yol açardı.
+- **`requirement`**: `name` (gereksinim adı — `requirement_text` artık yalnızca açıklama), `minimum_level` (ilanda açıkça belirtilmişse minimum deneyim/seviye, serbest metin, nullable — hiç uydurulmaz). `category` CHECK'i `CERTIFICATION` ve `SOFT_SKILL` ile genişletildi (toplam 6 kategori: `SKILL`/`EXPERIENCE`/`EDUCATION`/`LANGUAGE`/`CERTIFICATION`/`SOFT_SKILL`).
+
 ## ERD
 
 ```mermaid
@@ -108,7 +116,7 @@ Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendis
 ### Unique constraint'ler
 - `skill (user_profile_id, name)` — aynı kullanıcı aynı yetkinliği iki kez kaydedemez.
 - `category (name)` — kategori adları tekil.
-- `job_analysis (cache_key)` — aynı ilan/CV/profil sürümü/prompt kombinasyonu için analiz tekrar üretilmez, önbellekten döner (NFR-02/03).
+- `job_analysis (cache_key)` — aynı ilan/CV/profil sürümü/prompt kombinasyonu için analiz tekrar üretilmez, önbellekten döner (NFR-02/03). V4'ten itibaren `resume_parse_result` ile aynı şekilde **kısmi** unique index (yalnızca `status = 'SUCCESS'`).
 - `language (user_profile_id, name)` — aynı kullanıcı aynı dili iki kez kaydedemez.
 - `resume_parse_result (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3A bölümü yukarıda) — `job_analysis.cache_key`'den farklı olarak tam constraint değil.
 

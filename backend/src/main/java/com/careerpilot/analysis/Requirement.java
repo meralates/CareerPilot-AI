@@ -28,8 +28,16 @@ public class Requirement extends BaseEntity {
     @Column(name = "category", nullable = false, length = 20)
     private RequirementCategory category;
 
+    @Column(name = "name", nullable = false, length = 200)
+    private String name;
+
     @Column(name = "requirement_text", nullable = false, columnDefinition = "TEXT")
     private String requirementText;
+
+    /** İlanda açıkça belirtilmişse minimum deneyim/seviye (serbest metin) — belirtilmemişse null,
+     * AI veya backend tarafından asla uydurulmaz. */
+    @Column(name = "minimum_level", length = 200)
+    private String minimumLevel;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "importance", nullable = false, length = 20)
@@ -66,12 +74,28 @@ public class Requirement extends BaseEntity {
         this.category = category;
     }
 
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public String getRequirementText() {
         return requirementText;
     }
 
     public void setRequirementText(String requirementText) {
         this.requirementText = requirementText;
+    }
+
+    public String getMinimumLevel() {
+        return minimumLevel;
+    }
+
+    public void setMinimumLevel(String minimumLevel) {
+        this.minimumLevel = minimumLevel;
     }
 
     public RequirementImportance getImportance() {

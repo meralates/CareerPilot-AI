@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
 import { ApplicationFormDialog } from '@/features/job/ApplicationFormDialog'
+import { JobAnalysisSection } from '@/features/job/JobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
 import { ApplicationStatusBadge } from '@/features/job/statusBadge'
 import { ApiError } from '@/lib/apiClient'
@@ -120,6 +121,8 @@ export default function JobDetailPage() {
         <p className="mb-2 text-sm font-medium text-foreground">Full description</p>
         <p className="whitespace-pre-wrap text-sm text-muted-foreground">{job.fullText}</p>
       </div>
+
+      <JobAnalysisSection jobId={job.id} />
 
       {contacts.length > 0 && (
         <div className="rounded-lg border border-secondary bg-accent p-4">

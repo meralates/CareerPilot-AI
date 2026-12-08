@@ -95,11 +95,45 @@ Response `200`:
 { "educationCreated": 1, "workExperienceCreated": 2, "certificatesCreated": 0, "skillsCreated": 3, "projectsCreated": 1, "languagesCreated": 1 }
 ```
 
-## Planlanan uç noktalar (Sprint 3B+)
+## Sprint 3B'de eklenen uç noktalar (AI Job Compatibility Analysis — FR-04)
+
+| Modül | Uç noktalar |
+|---|---|
+| **AI Job Analysis** | `POST /api/jobs/{jobId}/analysis` (`?force=true` önbelleği atlar), `GET /api/jobs/{jobId}/analysis` (en son analiz) |
+
+### `POST /api/jobs/{jobId}/analysis`
+İlgili `JobPosting.fullText`'i, kullanıcının Master CV'si ve onaylanmış profil verisiyle (Education/WorkExperience/Skill/Project/Certificate/Language) AI ile karşılaştırır. AI yalnızca gereksinimleri çıkarır ve her biri için nitel bir eşleştirme durumu (`matchStatus`) üretir — **Technical Match Score backend'de deterministik olarak hesaplanır**, AI hiçbir puan üretmez. Aynı ilan metni/model/prompt sürümü/profil durumu için önceden başarılı bir sonuç varsa (ve `force=true` verilmemişse) AI tekrar çağrılmadan önbellekten döner.
+
+Response `200`:
+```json
+{
+  "id": 7, "jobPostingId": 3, "resumeId": 1, "status": "SUCCESS",
+  "modelUsed": "...", "promptVersion": "v1",
+  "technicalScore": 66.67, "coverageRate": 100.0,
+  "experienceEligibility": "MISSING", "educationEligibility": null, "languageEligibility": null,
+  "outdated": false, "errorMessage": null, "inputTokens": 820, "outputTokens": 410,
+  "createdAt": "2026-12-08T...",
+  "requirements": [
+    { "id": 1, "category": "SKILL", "name": "Java", "description": "...", "importance": "MANDATORY",
+      "minimumLevel": "5+ years", "matchStatus": "MET",
+      "sourceEvidence": "5+ years of Java required", "userEvidence": "5 years of Java experience", "weight": 2.00 }
+  ],
+  "disclaimer": "The Technical Match Score reflects textual/skill overlap only. It is not a hiring probability and does not guarantee an interview or offer."
+}
+```
+
+**Puanlama formülü (FR-04):** Technical Match Score yalnızca `SKILL`/`CERTIFICATION`/`SOFT_SKILL` kategorilerinden hesaplanır — ağırlık `MANDATORY`=2, `PREFERRED`/`UNSPECIFIED`=1; karşılanma katsayısı `MET`=1, `PARTIAL`=0.5, `MISSING`=0; `UNVERIFIED` gereksinimler hem paydan hem paydadan tamamen dışlanır (yeterli kanıt yoksa puana karışmaz). `EXPERIENCE`/`EDUCATION`/`LANGUAGE` kategorileri bu puana hiç girmez — her biri için o kategorideki zorunlu gereksinimlerin en kötü durumu ayrı bir "eligibility" alanında döner (o kategoride hiç zorunlu gereksinim yoksa `null`). `matchStatus=MISSING|UNVERIFIED` olan bir gereksinimde `userEvidence` her zaman `null`'dır (backend tarafında zorunlu kılınır).
+
+Hata durumları: `400` (profilde Master CV yok), `404` (ilan bulunamadı), `503`/`429`/`504`/`502` (AI yapılandırma/hız sınırı/zaman aşımı/sağlayıcı-şema hataları — bkz. Sprint 3A bölümü, aynı `ai` altyapısı kullanılır).
+
+### `GET /api/jobs/{jobId}/analysis`
+En son analizi döner. Bu çağrı sırasında güncel ilan metni + profil durumu ile saklanan analizin önbellek anahtarı karşılaştırılır; uyuşmuyorsa (ilan veya profil o analizden sonra değiştiyse) `outdated: true` olarak işaretlenip öyle döner — yeniden AI çağrısı yapılmaz, yalnızca bir bayrak güncellenir. Hiç analiz yapılmamışsa `404`.
+
+## Planlanan uç noktalar (Sprint 3C+)
 
 | Modül | Taban yol (öneri) |
 |---|---|
-| Analysis (AI destekli iş ilanı analizi, CV optimizasyonu) | `/api/job-analyses`, `/api/preparations` |
+| CV Optimizer / Interview Prep (FR-09/FR-10) | `/api/preparations` |
 | Calendar | `/api/calendar` (query-time aggregation, salt okunur + manuel etkinlik CRUD) |
 | Insights | `/api/insights` (salt okunur, dinamik hesaplama) |
 | Roadmap | `/api/roadmaps` |

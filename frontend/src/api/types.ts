@@ -386,3 +386,44 @@ export interface ApplyParseResult {
   projectsCreated: number
   languagesCreated: number
 }
+
+// --- AI Job Compatibility Analysis (FR-04) ---
+
+export type RequirementCategory = 'SKILL' | 'EXPERIENCE' | 'EDUCATION' | 'LANGUAGE' | 'CERTIFICATION' | 'SOFT_SKILL'
+export type RequirementImportance = 'MANDATORY' | 'PREFERRED' | 'UNSPECIFIED'
+export type RequirementMatchStatus = 'MET' | 'PARTIAL' | 'MISSING' | 'UNVERIFIED'
+export type AnalysisStatus = 'SUCCESS' | 'FAILED'
+
+export interface RequirementItem {
+  id: number
+  category: RequirementCategory
+  name: string
+  description: string
+  importance: RequirementImportance
+  minimumLevel: string | null
+  matchStatus: RequirementMatchStatus
+  sourceEvidence: string | null
+  userEvidence: string | null
+  weight: number
+}
+
+export interface JobAnalysis {
+  id: number
+  jobPostingId: number
+  resumeId: number
+  status: AnalysisStatus
+  modelUsed: string
+  promptVersion: string
+  technicalScore: number | null
+  coverageRate: number | null
+  experienceEligibility: RequirementMatchStatus | null
+  educationEligibility: RequirementMatchStatus | null
+  languageEligibility: RequirementMatchStatus | null
+  outdated: boolean
+  errorMessage: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  createdAt: string
+  requirements: RequirementItem[]
+  disclaimer: string
+}
