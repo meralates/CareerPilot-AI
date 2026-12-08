@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
 import { ApplicationFormDialog } from '@/features/job/ApplicationFormDialog'
+import { CvOptimizerSection } from '@/features/job/CvOptimizerSection'
+import { InterviewPreparationSection } from '@/features/job/InterviewPreparationSection'
 import { JobAnalysisSection } from '@/features/job/JobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
 import { ApplicationStatusBadge } from '@/features/job/statusBadge'
@@ -123,6 +125,10 @@ export default function JobDetailPage() {
       </div>
 
       <JobAnalysisSection jobId={job.id} />
+
+      <CvOptimizerSection jobId={job.id} />
+
+      <InterviewPreparationSection jobId={job.id} />
 
       {contacts.length > 0 && (
         <div className="rounded-lg border border-secondary bg-accent p-4">

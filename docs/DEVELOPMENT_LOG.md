@@ -160,3 +160,48 @@ CV Optimizer (FR-09), Interview Preparation (FR-10), toplu/batch ilan analizi, r
 
 ### Onay bekleyen adımlar
 Commit/push/deployment yapılmadı. Gerçek bir OpenRouter API çağrısı ile canlı doğrulama yapılmadı (kullanıcı talebiyle — tüm testler `@MockitoBean OpenRouterClient` ile mock'landı); canlı doğrulama ayrı onayla yapılacak.
+
+## 2026-12-08 — Sprint 3C: AI CV Optimizer (FR-09) & Interview Preparation (FR-10)
+
+### Backend
+- Sprint 1'den beri entity-only duran `preparation` tablosu (hiçbir servis hiç yazmamıştı) iki yeni özellik için genişletildi — yeni tablo çifti açmak yerine, `type` (`CV_SUGGESTION`/`INTERVIEW_GUIDE`) ile ayrılan **tek tablo** kullanıldı; doğrulanmış öneri/konu listeleri `resume_parse_result.extracted_data` ile aynı desenle JSON olarak `content` sütununda saklanır.
+- `CvOptimizationService` (`analyze`/`getLatest`): kullanıcının seçtiği Application CV metnini, ilan metnini, `ProfileSnapshotBuilder` ile üretilen doğrulanmış profil özetini ve — varsa — bu ilan için en son başarılı `JobAnalysis`'in MISSING/PARTIAL gereksinimlerini (`buildGapsSummary()`) tek bir AI çağrısında birleştirir. AI yalnızca öneri üretir; **CV hiçbir zaman otomatik değiştirilmez**. `SKILL_TO_HIGHLIGHT`/`PROJECT_TO_HIGHLIGHT` gibi "CV'de olmayan içerik öner" kategorileri, gerçek bir `evidence` (doğrulanmış profil/portföy alıntısı) taşımadıkça backend tarafından tamamen elenir — `JobAnalysisService`'in `matchStatus=MISSING|UNVERIFIED` için `userEvidence`'ı zorla `null`'a çevirmesiyle aynı güven modeli (AI talimata uymasa da).
+- `InterviewPreparationService` (`analyze`/`getLatest`): aynı bağlamdan (ilan + profil + varsa Job Analysis boşlukları) kişiselleştirilmiş, konu bazlı bir çalışma rehberi üretir — soru bankası/cevap puanlama/canlı simülasyon **değildir**. `relevantProjects` yalnızca doğrulanmış profil verisindeki gerçek proje adlarını içerir.
+- `ai` modülüne eklenenler: `CvOptimizationPromptV1`, `InterviewPreparationPromptV1`, `CvOptimizationExtractionResult`/`Validator`, `InterviewPreparationExtractionResult`/`Validator` — enum alanları (`category`/`priority`) yine kasıtlı olarak ham `String` doğrulanır, güvenli enum dönüşümü çağıran `analysis` servislerinde yapılır (bkz. Sprint 3B'deki aynı mimari kural).
+- Flyway `V5__cv_optimization_and_interview_prep.sql` (V1-V4 hiç değiştirilmedi): `preparation.content` nullable yapıldı (FAILED denemelerin saklayacak içeriği yok), `model_used`/`prompt_version`/`cache_key`/`profile_version_hash`/`status`/`outdated`/`error_message`/`input_tokens`/`output_tokens` sütunları eklendi. **`cache_key` baştan kısmi unique index ile tasarlandı** (`WHERE status='SUCCESS'`) — Sprint 3A'nın tam `UNIQUE` constraint hatası (bkz. CHALLENGES.md #19) hiçbir ara adımda tekrarlanmadı.
+- Testler: `CvOptimizationModuleTest` (6, `@MockitoBean OpenRouterClient` ile — kanıtsız önerinin elenmesi, cache+force re-analysis regresyonu, bozuk JSON→FAILED+502, CV metni değişince outdated, hiç çalıştırılmamışsa 404, yetkisiz erişim), `InterviewPreparationModuleTest` (6, aynı senaryo seti + konu/gerekçe eksik topic'in elenmesi). **Toplam 69 → 81 backend testi, 81/81 geçti.**
+
+### Frontend
+- `api/types.ts`'e `Recommendation`/`CvOptimization`/`StudyTopic`/`InterviewPreparation` (+ ilgili enum tipleri) eklendi; `api/cvOptimization.ts`, `api/interviewPreparation.ts` yeni istemciler.
+- `CvOptimizerSection.tsx` (yeni, `features/job/`): Application CV seçme (mevcut `APPLICATION` tipi Resume'lardan) veya yükleme, loading/empty/error/loaded durumları, önceliğe göre sıralanmış öneri kartları (kategori rozeti, mevcut/önerilen ifade, gerekçe, profil kanıtı), outdated banner + Re-analyze.
+- `InterviewPreparationSection.tsx` (yeni, `features/job/`): loading/empty/error/loaded durumları, önceliğe göre sıralanmış çalışma başlığı kartları (alt konular, odak noktaları, ilgili projeler, yetkinlik boşluğu), outdated banner + Re-generate.
+- `JobDetailPage.tsx`'e her iki bölüm eklendi (`JobAnalysisSection`'ın hemen altına). `CareerDevelopmentPage.tsx`'e bir iş ilanı seçici eklenip, seçilen ilan için aynı iki bileşen (kod tekrarı olmadan yeniden kullanılarak) render edildi — kullanıcı talebindeki "Job Detail ve Career Development'ta erişilebilir olsun" gereksinimini, yeni bir backend endpoint'i gerektirmeden karşılar.
+- Testler: `CvOptimizerSection.test.tsx` (5), `InterviewPreparationSection.test.tsx` (4). **Toplam 13 → 22 frontend testi, 22/22 geçti**; `npm run build` başarılı (tip kontrolü dahil).
+
+### Docker & canlı doğrulama (AI çağrısı hariç)
+`docker compose build backend frontend` + `up -d` ile imajlar güncellendi (bu kez buildkit lease hatası — CHALLENGES.md #22 — hiç tekrarlanmadı). Backend log'u `V5` migration'ının gerçek geliştirme veritabanına uygulandığını doğruladı; gerçek kullanıcı verisi (`user_profile`/`resume`/`skill`/`project`: 1/1/1/1) migration öncesi/sonrası değişmedi. Yerel test JWT'siyle (gerçek şifreyle ilgisi yok, Sprint 1'den beri aynı yöntem) tarayıcıda her iki yeni bölümün boş durumları hem Job Detail hem Career Development sayfalarında Sage & Sand stiliyle doğru render edildiği görsel olarak doğrulandı — hiçbir "Generate"/"Upload"/"Analyze" butonuna tıklanmadı (gerçek OpenRouter çağrısı tetiklenmemesi için). Doğrulama için oluşturulan test ilanı sonrasında silindi.
+
+### Karşılaşılan problemler (ilk geçiş)
+Bu sprintin ilk (mock-only) geçişinde yeni bir teknik sorun bulunmadı (bkz. `docs/sprint-reports/sprint-03c.md` "Mimari kararlar" — V4'ün dersi V5'e baştan uygulandı).
+
+### Onay bekleyen adımlar (ilk geçiş)
+Commit/push/deployment yapılmadı, Sprint 3D başlatılmadı. Gerçek bir OpenRouter API çağrısı ile canlı doğrulama yapılmadı; canlı doğrulama ayrı onayla yapılacak.
+
+## 2026-12-08 — Sprint 3C kapanış geçişi (gerçek OpenRouter API ile canlı doğrulama, tamamen izole veritabanı)
+
+Kullanıcı Sprint 3C'yi onaylayıp canlı doğrulama istedi — bu kez ek bir kısıtlamayla: gerçek kişisel veri (profil/CV/skill/proje) OpenRouter'a hiç gönderilmeyecek veya değiştirilmeyecekti. `ProfileSnapshotBuilder`'ın tek-kullanıcılı mimari gereği profildeki **tüm** Skill/Project kayıtlarını koşulsuz gönderdiği (gerçek "Spring Boot"/"CareerPilot AI" kayıtları dahil) kullanıcıya açıklandıktan sonra, kullanıcı **tamamen izole, geçici bir PostgreSQL veritabanı** talep etti.
+
+- **İzolasyon**: zaten çalışan `careerpilot-postgres` container'ında yeni, boş bir veritabanı (`careerpilot_e2e_verification`) açıldı; buna + ayrı bir porta (8081) işaret eden, Docker **dışında** yerel bir `./mvnw spring-boot:run` örneği başlatıldı (gerçek `OPENROUTER_API_KEY`/`MODEL` ile). Flyway V1→V5'in tamamını sıfırdan hatasız uyguladı. Çalışan 3 Docker servisi ve gerçek `careerpilot` veritabanı bu işlem boyunca **hiç dokunulmadan** kaldı.
+- **Kurgusal senaryo**: aday "Priya Chen" — fictional Master/Application CV, fictional "Kubernetes" yetkinliği + "Order Fulfillment Service" projesi, fictional "Senior Backend Engineer @ Nimbus Cloud Systems" ilanı. Çağrılardan önce tüm tablo içerikleri tek tek sorgulanıp gerçek veriyle hiçbir ortak değer olmadığı teyit edildi.
+- **4 gerçek, ücretli OpenRouter çağrısı yapıldı (hiç retry gerekmedi)**: (1) CV Optimizer ilk analiz — 4 öneri, hepsi `currentPhrasing` veya `evidence` ile kanıtlı (yalnızca SKILL/PROJECT_TO_HIGHLIGHT değil, `WORDING_IMPROVEMENT`/`UNNECESSARY_CONTENT` dahil tüm kategoriler kontrol edildi); (2) Interview Preparation ilk analiz — 4 konu, `relevantProjects` yalnızca gerçekten var olan "Order Fulfillment Service"'i referans aldı, soru bankası/puanlama/simülasyon içeriği yok; (3)-(4) fictional profile yeni bir sertifika eklenip (ücretsiz, outdated tetiklendi, doğrulandı) her iki özellik `force=true` ile yeniden analiz edildi — yeni `preparation` satırları oluşturuldu (eskiler `outdated=true` olarak korundu, silinmedi), yeni sertifika doğru şekilde önerilere/skill-gap'lere yansıdı.
+- **Cache (ücretsiz, 4 istek) ve outdated (ücretsiz, 2 DB değişikliği + 2 GET) mekanizmaları canlı doğrulandı**, force re-analysis her iki özellikte de aynı satırı değil **yeni bir satır** oluşturdu (girdi değiştiği için farklı cache key) — `JobAnalysis`'teki "eski sonuç silinmez" tasarımıyla tutarlı.
+- **Toplam 6992 token** (4680 girdi + 2312 çıktı), tahmini maliyet **≈ $0.0046**.
+- **Frontend'de gerçek sonuçlar görsel doğrulandı** — gerçek Docker frontend'i yerine, izole backend'e işaret eden geçici bir `vite` dev sunucusu (port 5174) kullanıldı, doğrulama sonunda kaldırıldı; gerçek Docker frontend container'ı hiç etkilenmedi.
+- **Yeni bir teknik sorun bulundu**: `GET /api/resumes/{id}` `404` yerine `500` döndürüyor (`GlobalExceptionHandler`'da `HttpRequestMethodNotSupportedException` için handler eksik) — CV Optimizer/Interview Preparation'la ilgisiz, **düzeltilmedi**, bkz. CHALLENGES.md #23, Sprint 3E kontrol listesine eklendi.
+- **Temizlik**: izole veritabanı `DROP DATABASE` ile silindi, yerel backend süreci durduruldu, geçici `vite` sunucusu + `.env.e2e-verification` kaldırıldı. Gerçek `careerpilot` veritabanına hiç yazma yapılmadı — `user_profile`/`resume`/`skill`/`project` satır içerikleri `md5` hash'iyle doğrulama öncesi/sonrası **birebir aynı** bulundu.
+- **Hassas veri kontrolü**: API anahtarı izole backend'in log dosyasında ve tüm repo'da arandı, bulunamadı.
+- **Regresyon**: Backend 81/81, Frontend 22/22 yeniden çalıştırıldı, değişiklik yok.
+- Sprint 3B'den devreden iki gözlem (yeniden analiz tutarsızlığı, zorunlu deneyimin PARTIAL değerlendirilmesi) + bu geçişte bulunan yeni sorun, `docs/PROJECT_STATUS.md`'deki "Sprint 3E kontrol listesi"ne eklendi — kapsam bu aşamada genişletilmedi.
+
+### Onay bekleyen adımlar
+Yerel commit oluşturuldu (`feat: implement AI cv optimizer and interview preparation`). Push/deployment yapılmadı, Sprint 3D başlatılmadı.

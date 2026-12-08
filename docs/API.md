@@ -129,11 +129,73 @@ Hata durumları: `400` (profilde Master CV yok), `404` (ilan bulunamadı), `503`
 ### `GET /api/jobs/{jobId}/analysis`
 En son analizi döner. Bu çağrı sırasında güncel ilan metni + profil durumu ile saklanan analizin önbellek anahtarı karşılaştırılır; uyuşmuyorsa (ilan veya profil o analizden sonra değiştiyse) `outdated: true` olarak işaretlenip öyle döner — yeniden AI çağrısı yapılmaz, yalnızca bir bayrak güncellenir. Hiç analiz yapılmamışsa `404`.
 
-## Planlanan uç noktalar (Sprint 3C+)
+## Sprint 3C'de eklenen uç noktalar (AI CV Optimizer — FR-09, Interview Preparation — FR-10)
+
+| Modül | Uç noktalar |
+|---|---|
+| **AI CV Optimizer** | `POST /api/jobs/{jobId}/cv-optimization?resumeId=&force=`, `GET /api/jobs/{jobId}/cv-optimization?resumeId=` |
+| **AI Interview Preparation** | `POST /api/jobs/{jobId}/interview-preparation?force=`, `GET /api/jobs/{jobId}/interview-preparation` |
+
+İkisi de `com.careerpilot.analysis.Preparation` üzerinde (`type` ile ayrılan) saklanır; önbellek/outdated/force-reanalysis deseni Sprint 3B'deki `job_analysis` ile birebir aynıdır.
+
+### `POST /api/jobs/{jobId}/cv-optimization?resumeId={resumeId}`
+Seçilen `Resume`'un (kullanıcının bu ilana göndermeyi planladığı Application CV) metnini, ilan metnini, doğrulanmış profil özetini (Education/WorkExperience/Skill/Project/Certificate/Language) ve — varsa — bu ilan için en son başarılı Job Analysis'in MISSING/PARTIAL gereksinimlerini AI'ye gönderir. AI yalnızca öneri üretir; **CV hiçbir zaman otomatik değiştirilmez**. Aynı ilan/CV metni/profil durumu/model/prompt sürümü için önceden başarılı bir sonuç varsa (ve `force=true` verilmemişse) AI tekrar çağrılmadan önbellekten döner.
+
+Response `200`:
+```json
+{
+  "id": 3, "jobPostingId": 5, "resumeId": 10, "status": "SUCCESS",
+  "modelUsed": "...", "promptVersion": "v1", "outdated": false,
+  "errorMessage": null, "inputTokens": 640, "outputTokens": 420, "createdAt": "2026-12-08T...",
+  "recommendations": [
+    { "category": "SKILL_TO_HIGHLIGHT", "title": "Highlight Kubernetes",
+      "currentPhrasing": null, "suggestedPhrasing": "Operated Kubernetes clusters in production",
+      "rationale": "The posting asks for container orchestration experience", "priority": "HIGH",
+      "evidence": "Skill: Kubernetes — level 4/5" }
+  ],
+  "disclaimer": "These are advisory suggestions grounded in your verified profile data. Your CV is never changed automatically — review each suggestion and edit your own CV. This does not guarantee an ATS pass or an interview."
+}
+```
+
+**Kanıtsız öneri asla gösterilmez (backend tarafında zorunlu kılınır):** `SKILL_TO_HIGHLIGHT`/`PROJECT_TO_HIGHLIGHT` — CV'de henüz yer almayan bir içerik öneren kategoriler — gerçek bir `evidence` (doğrulanmış profil/portföy verisinden alıntı) taşımadıkça tamamen elenir (AI talimata uymasa bile). Diğer kategoriler ya CV'den bir alıntı (`currentPhrasing`) ya da `evidence` taşımalıdır; ikisi de yoksa öneri elenir.
+
+Hata durumları: `400` (seçilen CV'de henüz çıkarılmış metin yok), `404` (ilan veya CV bulunamadı), `503`/`429`/`504`/`502` (AI yapılandırma/hız sınırı/zaman aşımı/sağlayıcı-şema hataları).
+
+### `GET /api/jobs/{jobId}/cv-optimization?resumeId={resumeId}`
+Bu ilan + CV sürümü kombinasyonu için en son optimizasyonu döner. Güncel ilan metni + CV metni + profil durumu ile saklanan sonucun önbellek anahtarı karşılaştırılır; uyuşmuyorsa `outdated: true` işaretlenip öyle döner (yeniden AI çağrısı yapılmaz). Hiç çalıştırılmamışsa `404`.
+
+### `POST /api/jobs/{jobId}/interview-preparation`
+İlan metnini, doğrulanmış profil özetini ve — varsa — bu ilan için en son başarılı Job Analysis'in MISSING/PARTIAL gereksinimlerini kullanarak kişiselleştirilmiş, konu bazlı bir çalışma rehberi üretir (**soru bankası, cevap puanlama veya canlı mülakat simülasyonu değildir**). Önbellek/force deseni CV Optimizer ile aynıdır; CV seçimi gerektirmez (Master CV + profil, varsa bağlamsal olarak kullanılır).
+
+Response `200`:
+```json
+{
+  "id": 4, "jobPostingId": 5, "status": "SUCCESS",
+  "modelUsed": "...", "promptVersion": "v1", "outdated": false,
+  "errorMessage": null, "inputTokens": 520, "outputTokens": 380, "createdAt": "2026-12-08T...",
+  "topics": [
+    { "topic": "Kubernetes in production", "subtopics": ["Deployments", "Autoscaling"],
+      "priority": "HIGH", "reason": "The posting requires container orchestration experience, which the profile only partially covers",
+      "keyPoints": ["Explain rollout strategy", "Discuss resource limits"],
+      "relevantProjects": ["CareerPilot AI"], "skillGap": "No production Kubernetes experience in profile" }
+  ],
+  "disclaimer": "This is a topic-based study guide grounded in your verified profile data, not a question bank, answer scoring, or a live interview simulation."
+}
+```
+
+`relevantProjects` yalnızca doğrulanmış profil verisinde gerçekten var olan proje adlarını içerir — AI talimatla uydurmaması istenir, ancak kaynak liste (hangi projelerin gerçek olduğu) zaten yalnızca profil özetinden geldiği için uydurma riski Job Analysis'teki kadar kritik değildir (buradaki asıl backend-zorunlu kısıtlama CV Optimizer'daki `evidence` kuralıdır).
+
+Hata durumları: `404` (ilan bulunamadı), `503`/`429`/`504`/`502` (aynı AI altyapı hataları).
+
+### `GET /api/jobs/{jobId}/interview-preparation`
+En son çalışma rehberini döner; outdated mantığı `GET /api/jobs/{jobId}/analysis` ile aynıdır. Hiç çalıştırılmamışsa `404`.
+
+Toplam: **40 REST uç noktası** (36 + bu 4 yeni).
+
+## Planlanan uç noktalar (Sprint 3D+)
 
 | Modül | Taban yol (öneri) |
 |---|---|
-| CV Optimizer / Interview Prep (FR-09/FR-10) | `/api/preparations` |
 | Calendar | `/api/calendar` (query-time aggregation, salt okunur + manuel etkinlik CRUD) |
 | Insights | `/api/insights` (salt okunur, dinamik hesaplama) |
 | Roadmap | `/api/roadmaps` |

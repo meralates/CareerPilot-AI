@@ -33,6 +33,17 @@ V1/V2/V3 **hiç değiştirilmedi** — Sprint 1'den beri entity-only duran `job_
 - **`job_analysis.cache_key` tam `UNIQUE`'den kısmi unique index'e geçti** — `uq_job_analysis_cache_key ON job_analysis (cache_key) WHERE status = 'SUCCESS'` (`resume_parse_result`'ın V3'teki deseniyle birebir aynı). Bu, Sprint 3A'da gerçek bir API çağrısıyla bulunan `resume_parse_result` hatasının (bkz. `docs/CHALLENGES.md` #19) burada hiç yaşanmamasını sağladı: tam bir `UNIQUE` constraint hem başarısız bir denemenin yeniden denenmesini engeller hem de force re-analysis'te aynı transaction içinde delete+insert flush sırası çatışmasına yol açardı.
 - **`requirement`**: `name` (gereksinim adı — `requirement_text` artık yalnızca açıklama), `minimum_level` (ilanda açıkça belirtilmişse minimum deneyim/seviye, serbest metin, nullable — hiç uydurulmaz). `category` CHECK'i `CERTIFICATION` ve `SOFT_SKILL` ile genişletildi (toplam 6 kategori: `SKILL`/`EXPERIENCE`/`EDUCATION`/`LANGUAGE`/`CERTIFICATION`/`SOFT_SKILL`).
 
+## Sprint 3C: `V5__cv_optimization_and_interview_prep.sql`
+
+V1/V2/V3/V4 **hiç değiştirilmedi** — Sprint 1'den beri entity-only duran `preparation` tablosu (hiçbir servis hiç yazmamıştı) AI CV Optimizer (FR-09) ve Interview Preparation (FR-10) için genişletildi:
+
+- **`preparation.content` artık nullable** — V1'de `NOT NULL`'dı, ama `FAILED` bir AI denemesinin saklayacak bir yapısal içeriği yoktur (bkz. `job_analysis`/`resume_parse_result`'ın aynı deseni).
+- **Yeni sütunlar**: `model_used`/`prompt_version`/`cache_key`/`profile_version_hash`/`status`/`outdated`/`error_message`/`input_tokens`/`output_tokens` — `job_analysis`'a V4'te eklenen sütun setiyle birebir aynı (bkz. aşağıda). `content`, türe göre doğrulanmış bir öneri (`RecommendationResponse[]`, CV_SUGGESTION) veya çalışma konusu (`StudyTopicResponse[]`, INTERVIEW_GUIDE) listesinin JSON serisidir — `resume_parse_result.extracted_data` ile aynı "doğrulanmış AI çıktısını JSON olarak sakla" deseni; ayrı bir `recommendation`/`study_topic` tablosu **bilinçli olarak açılmadı** (gereksiz mühendislik karmaşıklığından kaçınma ilkesi — bu listeler bağımsız sorgulanmaz, her zaman sahibi `Preparation` kaydıyla birlikte okunur/yazılır).
+- **`preparation.cache_key` baştan kısmi unique index ile tasarlandı** (`uq_preparation_cache_key ON preparation (cache_key) WHERE status = 'SUCCESS'`) — Sprint 3A'nın tam `UNIQUE` constraint hatasının (bkz. `docs/CHALLENGES.md` #19) burada hiç tekrarlanmaması için V4'teki `job_analysis` deseni doğrudan uygulandı, hiçbir ara adımda tam constraint denenmedi.
+- **Yeni index**: `idx_preparation_job_posting_type (job_posting_id, type)` — "bu ilan + bu tür için en son sonuç" ana okuma yolunu hızlandırır.
+
+CV Optimizer'ın önbellek anahtarı ilan metni + seçilen Application CV metni + profil özeti + model/prompt sürümü + (varsa) en son Job Analysis'in `cache_key`'inden hesaplanır; Interview Preparation'ınki aynıdır, yalnızca CV sürümü olmadan (ilan metni + profil özeti + model/prompt + varsa analiz). Her ikisi de `getLatest()` çağrıldığında güncel durumla karşılaştırılıp `outdated` işaretlenir — ayrı bir senkronizasyon job'ı yok (query-time, mevcut Calendar/Insights kararıyla tutarlı).
+
 ## ERD
 
 ```mermaid
@@ -119,6 +130,7 @@ Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendis
 - `job_analysis (cache_key)` — aynı ilan/CV/profil sürümü/prompt kombinasyonu için analiz tekrar üretilmez, önbellekten döner (NFR-02/03). V4'ten itibaren `resume_parse_result` ile aynı şekilde **kısmi** unique index (yalnızca `status = 'SUCCESS'`).
 - `language (user_profile_id, name)` — aynı kullanıcı aynı dili iki kez kaydedemez.
 - `resume_parse_result (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3A bölümü yukarıda) — `job_analysis.cache_key`'den farklı olarak tam constraint değil.
+- `preparation (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3C bölümü yukarıda); CV Optimizer/Interview Preparation sonuçlarının aynı girdilerle gereksiz AI çağrısı yapmasını önler.
 
 ### Enum temsili
 Tüm durum/kategori alanları `VARCHAR + CHECK` ile temsil edilir (native Postgres `ENUM` değil) — yeni bir değer eklemek `ALTER TYPE` yerine sıradan bir migration ile yapılabilir.

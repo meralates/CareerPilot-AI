@@ -427,3 +427,67 @@ export interface JobAnalysis {
   requirements: RequirementItem[]
   disclaimer: string
 }
+
+// --- AI CV Optimizer (FR-09) ---
+
+export type RecommendationCategory =
+  | 'MISSING_WEAK_EMPHASIS'
+  | 'SKILL_TO_HIGHLIGHT'
+  | 'PROJECT_TO_HIGHLIGHT'
+  | 'UNNECESSARY_CONTENT'
+  | 'WORDING_IMPROVEMENT'
+
+export type Priority = 'HIGH' | 'MEDIUM' | 'LOW'
+
+export interface Recommendation {
+  category: RecommendationCategory
+  title: string
+  currentPhrasing: string | null
+  suggestedPhrasing: string | null
+  rationale: string
+  priority: Priority
+  evidence: string | null
+}
+
+export interface CvOptimization {
+  id: number
+  jobPostingId: number
+  resumeId: number | null
+  status: AnalysisStatus
+  modelUsed: string
+  promptVersion: string
+  outdated: boolean
+  errorMessage: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  createdAt: string
+  recommendations: Recommendation[]
+  disclaimer: string
+}
+
+// --- AI Interview Preparation (FR-10) ---
+
+export interface StudyTopic {
+  topic: string
+  subtopics: string[]
+  priority: Priority
+  reason: string
+  keyPoints: string[]
+  relevantProjects: string[]
+  skillGap: string | null
+}
+
+export interface InterviewPreparation {
+  id: number
+  jobPostingId: number
+  status: AnalysisStatus
+  modelUsed: string
+  promptVersion: string
+  outdated: boolean
+  errorMessage: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  createdAt: string
+  topics: StudyTopic[]
+  disclaimer: string
+}
