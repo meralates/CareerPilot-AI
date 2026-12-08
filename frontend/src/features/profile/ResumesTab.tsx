@@ -1,4 +1,4 @@
-import { Download, FileText, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { resumeApi } from '@/api/resume'
 import type { Resume, ResumeType } from '@/api/types'
@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/apiClient'
 import { useAsyncList } from '@/lib/useAsyncList'
+import CvParseDialog from './CvParseDialog'
 
 export default function ResumesTab() {
   const { items, isLoading, error, reload } = useAsyncList(() => resumeApi.list())
@@ -27,6 +28,7 @@ export default function ResumesTab() {
   const [editingTextFor, setEditingTextFor] = useState<Resume | null>(null)
   const [editingTextValue, setEditingTextValue] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null)
+  const [parsingResume, setParsingResume] = useState<Resume | null>(null)
 
   async function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -164,6 +166,12 @@ export default function ResumesTab() {
                       Add text
                     </Button>
                   )}
+                  {resume.textExtracted && (
+                    <Button variant="outline" size="sm" onClick={() => setParsingResume(resume)}>
+                      <Sparkles className="h-4 w-4" />
+                      Parse with AI
+                    </Button>
+                  )}
                   {resume.hasFile && (
                     <Button variant="ghost" size="sm" onClick={() => handleDownload(resume)} aria-label="Download">
                       <Download className="h-4 w-4" />
@@ -237,6 +245,14 @@ export default function ResumesTab() {
         description="This will permanently remove the file and its extracted text. This cannot be undone."
         onConfirm={handleDelete}
       />
+
+      {parsingResume && (
+        <CvParseDialog
+          resume={parsingResume}
+          open={parsingResume !== null}
+          onOpenChange={(open) => !open && setParsingResume(null)}
+        />
+      )}
     </div>
   )
 }

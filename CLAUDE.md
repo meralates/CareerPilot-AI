@@ -10,7 +10,7 @@ Geliştirme hedefi: **10 Aralık 2026**. Ödev teslimi: **12 Aralık 2026, 12:00
 - Frontend: React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, Recharts, Vite PWA Plugin — görsel tasarım dili için bkz. [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)
 - Database: PostgreSQL (Docker Compose üzerinden, host port 5433)
 - Migration: Flyway
-- AI: OpenRouter API (model ortam değişkeninden konfigüre edilir, henüz sabitlenmedi)
+- AI: OpenRouter API (model ortam değişkeninden konfigüre edilir — bkz. "Onaylanan teknik kararlar")
 - PDF: Apache PDFBox (metin çıkarma; OCR kapsam dışı)
 - DevOps: Docker, GitHub
 - Deployment: Railway (gerektiğinde)
@@ -40,7 +40,7 @@ Geliştirme hedefi: **10 Aralık 2026**. Ödev teslimi: **12 Aralık 2026, 12:00
 - **Migration**: Flyway.
 - **PostgreSQL**: Docker Compose, host port **5433** (yerel Postgres.app 5432'yi kullandığı için çakışmayı önlemek adına).
 - **Mimari**: Spring Boot modüler monolit, package-by-feature.
-- **AI modülü**: Merkezi `ai` modülü; OpenRouter model adı ortam değişkeninden okunur, henüz sabitlenmedi.
+- **AI modülü**: Merkezi `ai` modülü (Sprint 3A'da implemente edildi); OpenRouter model adı yalnızca ortam değişkeninden (`OPENROUTER_MODEL`) okunur, kaynak kodda hardcode edilmez.
 - **Calendar**: Query-time aggregation (ayrı senkronize tablo yok).
 - **Application Insights**: Dinamik hesaplama (ayrı tablo yok).
 - **PWA cache**: Yalnızca statik dosyalar cache'lenir; API yanıtları cache'lenmez.
@@ -48,10 +48,7 @@ Geliştirme hedefi: **10 Aralık 2026**. Ödev teslimi: **12 Aralık 2026, 12:00
 - **Arayüz dili**: İngilizce.
 - **UI / Tasarım kimliği**: **"Sage & Sand"** — 2026-12-07'de kesinleşti (bkz. [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)). Koyu orman yeşili (#34483E) sidebar, kum beji (#F6F4ED) içerik arka planı, beyaz kartlar, sage green birincil aksiyon rengi. Merkezi token sistemi `frontend/src/index.css`'de tanımlıdır — **bileşenlerde ham hex/renk değeri kullanılmaz**, yalnızca token sınıfları (`bg-primary`, `text-foreground`, `bg-sidebar-accent` vb.). **Sprint 2 ve sonrasında geliştirilecek her modül bu tasarım sistemini kullanmak zorundadır**; yeni bir renk/stil ihtiyacı doğarsa önce `docs/DESIGN_SYSTEM.md` ve `index.css` güncellenir.
 - **PDF**: PDFBox ile metin çıkarma; OCR kapsam dışı, okunamayan PDF için manuel giriş.
-
-## Açık kararlar (henüz netleşmemiş)
-
-- **AI model seçimi**: OpenRouter üzerinde hangi model kullanılacağı ve token bütçesi henüz belirlenmedi (`OPENROUTER_MODEL` ortam değişkeni boş). Sprint 3 (AI entegrasyonu) başlamadan önce netleştirilip kullanıcı onayına sunulacak.
+- **OpenRouter model seçimi**: Kullanıcı tarafından 2026-12-08'de `.env` üzerinden belirlendi (`OPENROUTER_MODEL` — değer kaynak kodda/dokümanlarda sabitlenmez, yalnızca ortam değişkeninde tutulur). Sprint 3A kapanışında kurgusal bir CV ile 3 gerçek API çağrısı yapılarak canlı doğrulandı: yapılandırılmış JSON (`response_format`/`structured_outputs`) desteği teyit edildi, toplam ~3272 token ve ~$0.003 maliyet ölçüldü (bkz. `docs/sprint-reports/sprint-03a.md` "Kapanış geçişi"). Token bütçesi için ek bir üst sınır kararı alınmadı; mevcut `OPENROUTER_MAX_INPUT_TOKENS`/`MAX_OUTPUT_TOKENS` (varsayılan 4000/2000) tek kullanıcılı ölçek için yeterli kabul edildi.
 
 ## Veri modeli kuralları
 

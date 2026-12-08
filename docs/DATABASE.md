@@ -11,6 +11,20 @@ V1 **hiç değiştirilmedi** (kullanıcı kuralı: "uygulanmış migration dosya
 - **Yeni constraint**: `job_posting.work_mode` için `CHECK (work_mode IN ('REMOTE','HYBRID','ON_SITE') OR work_mode IS NULL)`.
 - **Seed data**: `category` tablosuna 5 varsayılan network kategorisi (`ON CONFLICT (name) DO NOTHING` ile — tekrar çalıştırılabilir).
 
+## Sprint 3A: `V3__cv_ai_parsing.sql`
+
+V1/V2 **hiç değiştirilmedi** — AI altyapısı ve CV ayrıştırma için iki yeni tablo eklendi:
+
+- **`language`**: yeni bir CV kategorisi — `Skill`'den kasıtlı olarak ayrı (dil yeterliliği CV'de belirtilen bir seviyedir, `Skill`'in 0..5 öğrenme-ilerleme ölçeğiyle aynı şey değildir). `(user_profile_id, name)` üzerinde unique constraint, `user_profile_id` `ON DELETE CASCADE`.
+- **`resume_parse_result`**: bir `Resume` sürümü için AI CV ayrıştırma sonucunun onay/önizleme bekleme kaydı. `extracted_data` (AI'nin doğrulanmış JSON çıktısı) **hiçbir zaman** doğrudan `Education`/`WorkExperience`/`Skill`/... tablolarına yazılmaz — yalnızca kullanıcının onayladığı alt küme, uygulama katmanında (`CvParsingService.apply()`) mevcut servislerin `create()` metodlarıyla eklenir. `resume_id` `ON DELETE CASCADE` (CV silinirse ayrıştırma geçmişi de anlamını kaybeder).
+
+### `cache_key` üzerinde kısmi (partial) unique index
+`job_analysis.cache_key` gibi tam bir `UNIQUE` constraint **kullanılmadı** — `resume_parse_result` tablosunda hem `SUCCESS` hem `FAILED` satırlar aynı `cache_key`'e sahip olabilir (bir AI çağrısı başarısız olup kullanıcı tekrar denediğinde). Bunun yerine:
+```sql
+CREATE UNIQUE INDEX uq_resume_parse_result_cache_key ON resume_parse_result (cache_key) WHERE status = 'SUCCESS';
+```
+Bu, yalnızca **başarılı** sonuçların önbellek olarak eşsiz olmasını sağlar (aynı resume/model/prompt için gereksiz AI çağrısını önler) ve başarısız bir denemenin aynı girdilerle yeniden denenmesini **hiçbir zaman** engellemez — tam bir `UNIQUE` constraint bu ikinci davranışı (retry) kıracaktı.
+
 ## ERD
 
 ```mermaid
@@ -41,6 +55,9 @@ erDiagram
     ROADMAP ||--o{ ROADMAP_TASK : "has"
     ROADMAP_TASK }o--o| SKILL : "linked (nullable)"
     ROADMAP_TASK }o--o| PROJECT : "linked (nullable)"
+
+    USER_PROFILE ||--o{ LANGUAGE : "speaks"
+    RESUME ||--o{ RESUME_PARSE_RESULT : "AI parse attempts"
 ```
 
 `CALENDAR_EVENT` ve Application Insights hesaplamaları ERD'de ayrı varlık olarak görünmez — bkz. aşağıdaki "Query-time aggregation" bölümü.
@@ -84,12 +101,16 @@ Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendis
 | `preparation.job_posting_id` | CASCADE | İlan silinirse hazırlık da silinir. |
 | `preparation.job_analysis_id`, `.resume_id` | SET NULL | Opsiyonel bağlam; kaynağı silinse de hazırlık içeriği kalır. |
 | `roadmap_task.linked_skill_id`, `.linked_project_id` | SET NULL | Çapraz referans, sahiplik değil. |
+| `language.user_profile_id` | CASCADE | Alt kayıt profile tamamen bağımlı (sahiplik ilişkisi). |
+| `resume_parse_result.resume_id` | CASCADE | Ayrıştırma sonucu belirli bir CV sürümüne bağlıdır; CV silinirse anlamını kaybeder. |
 | Diğer tüm `*_id NOT NULL` FK'ler | CASCADE | Üst kayıt silinirse alt kayıt da anlamını kaybeder. |
 
 ### Unique constraint'ler
 - `skill (user_profile_id, name)` — aynı kullanıcı aynı yetkinliği iki kez kaydedemez.
 - `category (name)` — kategori adları tekil.
 - `job_analysis (cache_key)` — aynı ilan/CV/profil sürümü/prompt kombinasyonu için analiz tekrar üretilmez, önbellekten döner (NFR-02/03).
+- `language (user_profile_id, name)` — aynı kullanıcı aynı dili iki kez kaydedemez.
+- `resume_parse_result (cache_key)` — yalnızca `status = 'SUCCESS'` için **kısmi** unique index (bkz. Sprint 3A bölümü yukarıda) — `job_analysis.cache_key`'den farklı olarak tam constraint değil.
 
 ### Enum temsili
 Tüm durum/kategori alanları `VARCHAR + CHECK` ile temsil edilir (native Postgres `ENUM` değil) — yeni bir değer eklemek `ALTER TYPE` yerine sıradan bir migration ile yapılabilir.

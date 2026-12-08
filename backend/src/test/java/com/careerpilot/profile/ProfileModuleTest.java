@@ -102,6 +102,7 @@ class ProfileModuleTest {
         mockMvc.perform(get("/api/skills")).andExpect(status().isOk());
         mockMvc.perform(get("/api/projects")).andExpect(status().isOk());
         mockMvc.perform(get("/api/resumes")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/languages")).andExpect(status().isOk());
     }
 
     @Test
@@ -150,6 +151,29 @@ class ProfileModuleTest {
                 .andExpect(status().isCreated())
                 .andReturn());
         mockMvc.perform(delete("/api/certificates/" + id)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void languageCrud() throws Exception {
+        String body = """
+                {"name":"English","proficiency":"FLUENT"}
+                """;
+        String id = extractId(mockMvc.perform(post("/api/languages").contentType("application/json").content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("English"))
+                .andExpect(jsonPath("$.proficiency").value("FLUENT"))
+                .andReturn());
+
+        mockMvc.perform(get("/api/languages")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(put("/api/languages/" + id)
+                        .contentType("application/json")
+                        .content("{\"name\":\"English\",\"proficiency\":\"NATIVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.proficiency").value("NATIVE"));
+
+        mockMvc.perform(delete("/api/languages/" + id)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/languages")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test

@@ -286,3 +286,103 @@ export interface Referral {
 }
 
 export type ReferralInput = Omit<Referral, 'id'>
+
+// --- Language ---
+
+export type LanguageProficiency = 'BASIC' | 'CONVERSATIONAL' | 'PROFESSIONAL' | 'FLUENT' | 'NATIVE'
+
+export interface Language {
+  id: number
+  name: string
+  proficiency: LanguageProficiency
+}
+
+export type LanguageInput = Omit<Language, 'id'>
+
+// --- AI CV parsing ---
+
+export interface CvEducationItem {
+  institution: string
+  degree: string | null
+  fieldOfStudy: string | null
+  startDate: string | null
+  endDate: string | null
+  description: string | null
+}
+
+export interface CvWorkExperienceItem {
+  company: string
+  title: string
+  employmentType: EmploymentType
+  startDate: string | null
+  endDate: string | null
+  current: boolean
+  description: string | null
+}
+
+export interface CvSkillItem {
+  name: string
+  category: string | null
+  evidence: string | null
+}
+
+export interface CvProjectItem {
+  name: string
+  description: string | null
+  techStack: string | null
+}
+
+export interface CvCertificationItem {
+  name: string
+  issuingOrganization: string | null
+  issueDate: string | null
+  expiryDate: string | null
+}
+
+export interface CvLanguageItem {
+  name: string
+  proficiency: LanguageProficiency | null
+}
+
+export interface CvExtractionData {
+  education: CvEducationItem[]
+  workExperience: CvWorkExperienceItem[]
+  internships: CvWorkExperienceItem[]
+  technicalSkills: CvSkillItem[]
+  projects: CvProjectItem[]
+  certifications: CvCertificationItem[]
+  languages: CvLanguageItem[]
+}
+
+export type ParseStatus = 'SUCCESS' | 'FAILED'
+
+export interface ResumeParseResult {
+  id: number
+  resumeId: number
+  status: ParseStatus
+  modelUsed: string
+  promptVersion: string
+  extractedData: CvExtractionData | null
+  errorMessage: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  createdAt: string
+}
+
+export interface ApplyParseRequest {
+  education: EducationInput[]
+  workExperience: WorkExperienceInput[]
+  certificates: CertificateInput[]
+  skills: SkillInput[]
+  projects: ProjectInput[]
+  languages: LanguageInput[]
+}
+
+export interface ApplyParseResult {
+  educationCreated: number
+  workExperienceCreated: number
+  certificatesCreated: number
+  skillsCreated: number
+  projectsCreated: number
+  languagesCreated: number
+}

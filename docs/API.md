@@ -65,7 +65,37 @@ Tüm uç noktalar `Authorization: Bearer <jwt>` gerektirir (aksi belirtilmedikç
 
 Toplam: **31 uç nokta** (login dahil). Tam liste ve şemalar: `curl http://localhost:8080/v3/api-docs` veya `http://localhost:8080/swagger-ui.html`.
 
-## Planlanan uç noktalar (Sprint 3+)
+## Sprint 3A'da eklenen uç noktalar (AI Infrastructure & CV Parsing)
+
+| Modül | Uç noktalar |
+|---|---|
+| **Languages** | `GET/POST /api/languages`, `PUT/DELETE /api/languages/{id}` |
+| **AI CV Parsing** | `POST /api/resumes/{resumeId}/parse` (`?force=true` önbelleği atlar), `GET /api/resumes/{resumeId}/parse/latest`, `POST /api/resumes/{resumeId}/parse/{parseResultId}/apply` |
+
+### `POST /api/resumes/{resumeId}/parse`
+İlgili `Resume`'un `extractedText`'ini AI ile ayrıştırır ve bir onay/önizleme bekleme kaydı (`ResumeParseResult`) döner — **hiçbir profil kaydı (Education/WorkExperience/Skill/...) doğrudan oluşturulmaz**. Aynı resume/model/prompt sürümü için önceden başarılı bir sonuç varsa (ve `force=true` verilmemişse) AI tekrar çağrılmadan önbellekten döner.
+
+Response `200` (başarılı):
+```json
+{
+  "id": 12, "resumeId": 3, "status": "SUCCESS", "modelUsed": "...", "promptVersion": "v1",
+  "extractedData": { "education": [...], "workExperience": [...], "internships": [...],
+                      "technicalSkills": [...], "projects": [...], "certifications": [...], "languages": [...] },
+  "errorMessage": null, "inputTokens": 820, "outputTokens": 410, "createdAt": "2026-12-08T..."
+}
+```
+
+Hata durumları: `400` (CV'de henüz çıkarılmış metin yok), `503` (AI yapılandırılmamış — `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` boş), `429` (hız sınırı aşıldı), `504` (AI zaman aşımı), `502` (AI sağlayıcı hatası veya yanıt şema doğrulamasından geçemedi). Bu durumların hepsinde uygulamanın diğer tüm uç noktaları normal çalışır.
+
+### `POST /api/resumes/{resumeId}/parse/{parseResultId}/apply`
+Yalnızca **kullanıcının gönderdiği** (`ApplyParseRequest` gövdesindeki) alt küme, mevcut Education/WorkExperience/Certificate/Skill/Project/Language `POST` uç noktalarıyla **aynı doğrulama kurallarıyla** yeni kayıt olarak eklenir. `workExperience` listesi hem "Work Experience" hem "Internships" için kullanılır (`employmentType` ile ayrılır). Mevcut hiçbir profil kaydı güncellenmez/silinmez. Yalnızca `status: SUCCESS` bir `parseResultId` için çalışır (`400` aksi halde).
+
+Response `200`:
+```json
+{ "educationCreated": 1, "workExperienceCreated": 2, "certificatesCreated": 0, "skillsCreated": 3, "projectsCreated": 1, "languagesCreated": 1 }
+```
+
+## Planlanan uç noktalar (Sprint 3B+)
 
 | Modül | Taban yol (öneri) |
 |---|---|

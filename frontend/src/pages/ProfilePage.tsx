@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import CertificatesTab from '@/features/profile/CertificatesTab'
 import EducationTab from '@/features/profile/EducationTab'
 import ExperienceTab from '@/features/profile/ExperienceTab'
+import LanguagesTab from '@/features/profile/LanguagesTab'
 import OverviewTab from '@/features/profile/OverviewTab'
 import PortfolioTab from '@/features/profile/PortfolioTab'
 import ResumesTab from '@/features/profile/ResumesTab'
@@ -22,6 +23,7 @@ export default function ProfilePage() {
           <TabsTrigger value="education">Education</TabsTrigger>
           <TabsTrigger value="experience">Experience</TabsTrigger>
           <TabsTrigger value="certificates">Certificates</TabsTrigger>
+          <TabsTrigger value="languages">Languages</TabsTrigger>
           <TabsTrigger value="portfolio">Portfolio</TabsTrigger>
           <TabsTrigger value="resumes">Resumes</TabsTrigger>
         </TabsList>
@@ -36,6 +38,9 @@ export default function ProfilePage() {
         </TabsContent>
         <TabsContent value="certificates">
           <CertificatesTab />
+        </TabsContent>
+        <TabsContent value="languages">
+          <LanguagesTab />
         </TabsContent>
         <TabsContent value="portfolio">
           <PortfolioTab />

@@ -30,7 +30,7 @@ com.careerpilot.analysis  — JobAnalysis, Requirement, Preparation
 com.careerpilot.calendar  — CalendarEvent (yalnızca manuel; otomatik yansıma query-time)
 com.careerpilot.insights  — (entity yok — Application Insights dinamik hesaplanır)
 com.careerpilot.roadmap   — Roadmap, RoadmapTask
-com.careerpilot.ai        — (Sprint 3) OpenRouter client, prompt template, şema doğrulama, cache
+com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrulama (Sprint 3A'da implemente edildi)
 ```
 
 ### Modüller arası bağımlılık yönü
@@ -47,7 +47,13 @@ profile  ──▶ ai (PDF ayrıştırma, Sprint 3)
 Hiçbir modül kendisine bağımlı olan bir modüle geri referans vermez (örn. `network`, `job`'u bilmez — bkz. [DATABASE.md](DATABASE.md) "Job ↔ Network döngüsel bağımlılığının önlenmesi").
 
 ### Katman sırası (her modül içinde)
-`controller → service → repository (Spring Data JPA) → entity`. Sprint 2 itibarıyla `profile`, `job` ve `network` modüllerinin tam katmanı (controller/service/repository/DTO) mevcuttur — toplam 31 REST uç noktası (bkz. [API.md](API.md)). `analysis`, `calendar`, `insights`, `roadmap`, `ai` hâlâ yalnızca entity/package-info seviyesindedir (Sprint 3).
+`controller → service → repository (Spring Data JPA) → entity`. Sprint 2 itibarıyla `profile`, `job` ve `network` modüllerinin tam katmanı (controller/service/repository/DTO) mevcuttur — toplam 31 REST uç noktası (bkz. [API.md](API.md)). Sprint 3A'da `ai` modülü (OpenRouter client, prompt/şema) ve `profile` modülüne AI CV ayrıştırma + `Language` slice'ı eklendi (bkz. aşağıdaki "AI modülü" bölümü). `analysis`, `calendar`, `insights`, `roadmap` hâlâ yalnızca entity/package-info seviyesindedir (Sprint 3B+).
+
+## AI modülü (Sprint 3A)
+
+- **`com.careerpilot.ai`**: `OpenRouterClient`/`OpenRouterClientImpl` (`RestClient` ile OpenAI-uyumlu `chat/completions` çağrısı; yapılandırılabilir zaman aşımı + sınırlı tekrar deneme + bellek içi hız sınırlayıcı), `prompt` paketi (`PromptTemplate`, `UntrustedContentWrapper` — prompt injection önleme, `CvParsingPromptV1`), `schema` paketi (`CvExtractionResult` + `CvExtractionValidator` — AI yanıtını doğrular, doğrulanmamış veri hiçbir zaman veritabanına yazılmaz), `PiiRedactor`, ayrı bir `AiExceptionHandler` (bkz. aşağıda). Model adı/API anahtarı boşken (`AiNotConfiguredException`) uygulamanın diğer tüm CRUD işlevleri etkilenmeden çalışır.
+- **Hata yönetimi**: `AiExceptionHandler`, `common.GlobalExceptionHandler`'dan **kasıtlı olarak ayrı** bir `@RestControllerAdvice`'dır — `common`'ın `ai`'a bağımlı olmasına (modül bağımlılık yönünü tersine çevirecek bir ilişkiye) yol açmamak için. `common.ApiError` yeniden kullanılır.
+- **CV ayrıştırma akışı** (`profile` modülü, `ai`'a bağımlı — zaten dokümante edilen `profile → ai` yönünde): `CvParsingService` bir `Resume`'un metnini AI'ya gönderir, sonucu `ResumeParseResult` olarak saklar (onay bekleme alanı — asla doğrudan profile yazılmaz), ve yalnızca kullanıcının onayladığı alt küme `apply()` ile mevcut `*Service.create()` metodlarıyla eklenir. Aynı resume/model/prompt için gereksiz AI çağrısını önleyen önbellek `ResumeParseResult.cacheKey` ile sağlanır (bkz. [DATABASE.md](DATABASE.md)).
 
 **Transaction gotcha'sı**: tek-kullanıcılı profil deseni (`ProfileService.getOrCreateProfile()`) gerektiğinde satırı lazy olarak oluşturur (INSERT). Bu metodu doğrudan veya dolaylı çağıran hiçbir servis metodu `@Transactional(readOnly = true)` **olamaz** — aksi halde "cannot execute INSERT in a read-only transaction" hatası alınır (Spring'in `REQUIRED` propagation'ı iç çağrıyı dıştaki salt-okunur fiziksel transaction'a katar). Bu yüzden `profile` paketindeki tüm servis metodları salt `@Transactional`'dır.
 

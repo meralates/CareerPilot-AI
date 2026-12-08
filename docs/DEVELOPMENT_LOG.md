@@ -92,3 +92,46 @@ Kullanıcı Sprint 2 raporunu inceleyip genel geliştirmeleri onayladı, ancak k
 7. **Testler yeniden çalıştırıldı:** Backend 34/34 ✅, Frontend 6/6 ✅, `npm run build` ✅ (tip kontrolü dahil).
 8. **Git sır taraması:** `.env` izlenmiyor, hiçbir gerçek JWT secret/BCrypt hash/API anahtarı/PDF dosyası değişikliklere dahil değil (yalnızca kaynak kod + dokümantasyon).
 9. Bu bölüm + `docs/CHALLENGES.md` (#15, #16) + `docs/sprint-reports/sprint-02.md` güncellendi.
+
+## 2026-12-08 — Sprint 3A: AI Infrastructure & CV Parsing
+
+### Backend
+- `com.careerpilot.ai` modülü ilk kez implemente edildi: `OpenRouterClient`/`OpenRouterClientImpl` (`RestClient` tabanlı OpenAI-uyumlu `chat/completions` çağrısı; yapılandırılabilir zaman aşımı, sınırlı tekrar deneme — yalnızca zaman aşımı/5xx/429 için, 4xx'te asla —, bellek içi dakikalık hız sınırlayıcı, token kullanımı loglaması), `prompt` paketi (`PromptTemplate` arayüzü, `UntrustedContentWrapper` — prompt injection önleme, `CvParsingPromptV1`), `schema` paketi (`CvExtractionResult` + alt kayıtlar, `CvExtractionValidator` — bozuk JSON'u yakalar, kimlik alanı eksik öğeleri eler, liste boyutunu sınırlar), `PiiRedactor` (e-posta/telefon redaksiyonu), ayrı bir `AiExceptionHandler` (`common`'ın `ai`'a bağımlı olmasını önlemek için `common.GlobalExceptionHandler`'dan kasıtlı olarak ayrı).
+- `OPENROUTER_MODEL`/`OPENROUTER_API_KEY` boşken `AiNotConfiguredException` (503) — ağ çağrısı hiç yapılmadan; uygulamanın diğer tüm CRUD uç noktaları bundan etkilenmiyor (manuel doğrulandı, bkz. Sprint 3A raporu).
+- Flyway `V3__cv_ai_parsing.sql` (V1/V2 hiç değiştirilmedi): `language` tablosu (yeni CV kategorisi) + `resume_parse_result` tablosu (AI önerilerinin onay bekleme alanı). `cache_key` üzerinde **kısmi** unique index (`WHERE status = 'SUCCESS'`) — yalnızca başarılı sonuçlar önbellek olarak eşsiz, başarısız bir deneme aynı girdilerle yeniden denemeyi asla engellemiyor.
+- `profile` modülüne eklenenler: tam `Language` CRUD slice'ı (mevcut `Certificate` kalıbının birebir kopyası), `CvParsingService` (`parse`/`getLatest`/`apply`) + `ResumeParseController`. `apply()` yalnızca kullanıcının gönderdiği alt kümeyi, **mevcut** `EducationService`/`WorkExperienceService`/`CertificateService`/`SkillService`/`ProjectService`/`LanguageService`'in `create()` metodlarıyla ekliyor — hiçbir mevcut profil kaydı güncellenmiyor/silinmiyor.
+- Teknik yetkinlik seviyesi AI şemasında **hiç yok** (`SkillItem`'da `level` alanı tanımlı değil) — kanıtsız seviye ataması yapısal olarak imkânsız, kullanıcı onay ekranında seviyeyi kendisi girer.
+- Testler: `PiiRedactorTest` (4), `CvExtractionValidatorTest` (7, saf unit — bozuk JSON/eksik kimlik alanı/liste sınırı/bilinmeyen alan senaryoları dahil), `CvParsingModuleTest` (6, `@MockitoBean OpenRouterClient` ile — bu projede ilk kez bir Spring bean'in mock'landığı yer; başarılı/bozuk JSON/zaman aşımı/hız sınırı/önbellek/onay senaryoları), `ProfileModuleTest`'e eklenen `languageCrud` testi (13→14). **Toplam 34 → 52 backend testi, 52/52 geçti.**
+
+### Frontend
+- `api/types.ts`'e `Language`/`CvExtractionData`/`ResumeParseResult`/`ApplyParseRequest` tipleri eklendi; `api/language.ts` (`createCrudApi` ile) ve `api/cvParse.ts` yeni istemciler.
+- `LanguagesTab.tsx` (yeni Profile sekmesi, `CertificatesTab.tsx` kalıbı) ve `CvParseDialog.tsx` (yeni — "Parse with AI" aksiyonu, yükleniyor/hata durumları, 7 kategoriye bölünmüş düzenlenebilir/onaylanabilir önizleme, Skills bölümünde "AI seviye önermez" bilgilendirme notu — Sage & Sand `bg-accent`/`text-accent-foreground` token'larıyla). `ResumesTab.tsx`'e metni çıkarılmış her CV için "Parse with AI" butonu eklendi.
+- Testler: `CvParseDialog.test.tsx` (3 — yükleniyor, başarılı önizleme, "AI yapılandırılmamış" hata mesajı; bu projede ilk hata-yolu frontend testi). **Toplam 6 → 9 frontend testi, 9/9 geçti**; `npm run build` başarılı (tip kontrolü dahil).
+
+### Yapılandırma
+- `.env.example`'daki AI bloğuna yeni değişkenler eklendi: `OPENROUTER_TIMEOUT_SECONDS`, `OPENROUTER_MAX_RETRIES`, `OPENROUTER_MAX_INPUT_TOKENS`, `OPENROUTER_MAX_OUTPUT_TOKENS`, `OPENROUTER_RATE_LIMIT_PER_MINUTE` (hepsi `application.yml`'de varsayılan değerli). `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` hâlâ boş — model seçimi kullanıcı onayı bekliyor (bkz. CLAUDE.md "Açık kararlar").
+
+### Karşılaşılan problemler
+Bkz. `docs/CHALLENGES.md` madde 17–18 (`.env` export sorunu, `getHeaders()` API değişikliği).
+
+### Onay bekleyen adımlar
+Commit/push/deployment yapılmadı. Sprint 3B (iş ilanı AI analizi, roadmap, calendar, insights) başlatılmadı. `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` kullanıcı tarafından doldurulmadan gerçek bir AI çağrısı test edilmedi (bkz. `docs/sprint-reports/sprint-03a.md`).
+
+## 2026-12-08 — Sprint 3A kapanış geçişi (gerçek OpenRouter API ile canlı doğrulama)
+
+Kullanıcı Sprint 3A'yı onayladı, `.env` dosyasına gerçek `OPENROUTER_API_KEY` ve `OPENROUTER_MODEL` (`google/gemini-3.1-flash-lite`) değerlerini ekledi ve bir kapanış doğrulama listesi talep etti. Yapılanlar:
+
+1. **`.env` doğrulandı** (anahtar değeri hiç okunmadı/gösterilmedi, yalnızca uzunluk kontrolü yapıldı) — ilk denemede dosya kaydedilmemiş olduğu fark edildi (mtime değişmemişti), kullanıcıya bildirilip yeniden kaydetmesi istendi; ikinci kontrolde doğrulandı.
+2. **Gerçek bir yapılandırma eksikliği bulundu ve düzeltildi**: `docker-compose.yml`, Sprint 3A'da eklenen 5 yeni `OPENROUTER_*` değişkenini (timeout/retry/token limitleri/rate limit) backend konteynerine hiç aktarmıyordu — yalnızca `API_KEY`/`MODEL`/`BASE_URL` wire edilmişti (bkz. CHALLENGES.md #20).
+3. **Model yetenekleri kontrol edildi** (OpenRouter'ın herkese açık, ücretsiz `/models` uç noktası ile): `google/gemini-3.1-flash-lite` → `response_format`/`structured_outputs` destekleniyor, context 1M token, fiyat $0.25/$1.50 (1M girdi/çıktı). Hesap düzeyindeki veri saklama/eğitim politikası API'den görünmüyor — kullanıcıya `openrouter.ai/settings/privacy` sayfasını kontrol etmesi önerildi.
+4. **Backend konteyneri yeniden build edildi** (`docker compose up -d --build backend`), yeni env değişkenlerinin ulaştığı `printenv` ile (değerler gösterilmeden, yalnızca varlık/uzunluk) doğrulandı.
+5. **Kurgusal bir CV ile ("Alex Testperson") 3 gerçek, ücretli OpenRouter çağrısı yapıldı** (kullanıcının belirlediği üst sınır): (1) ilk ayrıştırma → başarılı, 7 kategorinin tamamı doğru ve kanıtsız üretim yapılmadan çıkarıldı (909 girdi + 583 çıktı token); (2) `force=true` ile ikinci deneme → **gerçek bir hata bulundu**: AI başarıyla yanıt verip token harcadıktan sonra backend `500` döndü (bkz. CHALLENGES.md #19 — `cache_key` unique index'i, aynı transaction içinde delete+insert sırasında ihlal ediliyordu); (3) düzeltme sonrası aynı senaryo üçüncü (ve bütçedeki son) çağrıyla yeniden denendi → başarılı, aynı satır yerinde güncellendi.
+6. **Cache doğrulandı**: `force` olmadan yapılan ikinci bir çağrı 0.13s'de, hiçbir yeni OpenRouter isteği yapmadan (log'da doğrulandı), birebir aynı sonucu döndürdü.
+7. **Onay/apply akışı canlı test edildi**: AI'nin önerdiği verinin kasıtlı olarak yalnızca bir alt kümesi (`English` dili ve bazı teknik yetkinlikler hariç tutularak) `apply` edildi — yalnızca gönderilen öğeler oluşturuldu, mevcut gerçek kayıtlar (`Spring Boot` yetkinliği, `CareerPilot AI` projesi) hiç değişmedi (doğrulandı, sonra test kayıtları silindi).
+8. **Hassas veri kontrolü**: API anahtarı backend loglarında veya repo dosyalarında aranıp bulunamadı (değer hiç ekrana yazılmadan, kabuk değişkeniyle `grep -F` karşılaştırması yapıldı); `.env` git tarafından izleniyor/stage'li değil.
+9. **Token/maliyet raporu**: 3 çağrı toplamı 2727 girdi + 1729 çıktı token; OpenRouter'ın listelenen fiyatıyla (~$0.25/$1.50 per 1M) tahmini maliyet **~$0.003** (bir kuruşun altında).
+10. Regresyon testi eklendi: `CvParsingModuleTest.forceReparseAfterSuccessfulCacheUpdatesTheSameRowInsteadOfConflicting` (52→53 backend testi, 53/53 geçti). Frontend testleri yeniden çalıştırıldı (9/9, değişiklik yok).
+11. Tüm test verisi (kurgusal CV + ondan türetilen education/work-experience/certificate/skill/project/language kayıtları) API üzerinden temizlendi; gerçek kullanıcı verisi baseline ile birebir karşılaştırılıp değişmediği doğrulandı.
+12. `CLAUDE.md` ("Açık kararlar" bölümü kapatıldı, model seçimi "Onaylanan teknik kararlar"a taşındı), `docs/PROJECT_STATUS.md` ve `docs/sprint-reports/sprint-03a.md` güncellendi.
+
+Commit/push/deployment için hâlâ kullanıcı onayı bekleniyor; Sprint 3B başlatılmadı.
