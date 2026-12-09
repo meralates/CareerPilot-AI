@@ -1,8 +1,15 @@
-# Proje Durumu (son güncelleme: 2026-12-09, Sprint 5 sonu)
+# Proje Durumu (son güncelleme: 2026-12-09, Sprint 7 sonu)
 
 Bu dosya, bir sonraki Claude oturumunun kaldığımız yerden hızlıca devam edebilmesi için tutulur. Ayrıntılar için `docs/sprint-reports/`, `docs/DEVELOPMENT_LOG.md`, `docs/CHALLENGES.md`, `CLAUDE.md`'ye bakın — bu yalnızca bir özet/indeks.
 
-## Nerede kaldık
+## Nerede kaldık (Sprint 7)
+
+**Sprint 7 (Unified AI Career Assistant) tamamlandı, kullanıcı tarafından onaylandı ve kapanış kontrolleri yapıldı** (bkz. `docs/sprint-reports/sprint-07.md` "Kapanış geçişi", ADR-0008). Dashboard'da AI Job Analyzer, güvenli URL çekme (DNS pinning, robots.txt, LinkedIn'e istek yok), taslak ilan akışı (Save/Track), deterministik kariyer önerileri; V11 uygulandı. **Gerçek AI ile doğrulandı** (3 çağrı, ≈ $0.0077; analiz başına 1 çağrı; kalite sorunları düzeltildi). Backend 265/265, frontend 83/83. Yerel commit oluşturuldu (push/deployment yok).
+
+---
+(Önceki durum)
+
+## Nerede kaldık (Sprint 5)
 
 **Sprint 5 (Product Experience & Core Improvements) geliştirmesi tamamlandı (auth hariç), kullanıcı onayı bekliyor** (bkz. `docs/sprint-reports/sprint-05.md`). Son commit hâlâ `c59f5fc`; Sprint 5 değişiklikleri **commit edilmedi**. Flyway V8 uygulandı (gerçek veri korundu, içerik hash'iyle doğrulandı). Backend 156/156, frontend 63/63. Docker 3/3 güncel imajlarla çalışıyor. **Çok kullanıcılı auth uygulanmadı:** `docs/decisions/0006-multi-user-auth-impact-and-migration-plan.md` onay bekliyor (V9 + kimlik doğrulama değişikliği onaysız yapılmaz). 25 yetkinlik JSON'u: `docs/samples/skills-inventory-25.json`.
 

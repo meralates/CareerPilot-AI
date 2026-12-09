@@ -172,7 +172,7 @@ public class CalendarService {
     }
 
     private List<CalendarEntry> deadlineEntries(LocalDate from, LocalDate to) {
-        List<JobPosting> postings = jobPostingRepository.findByOwnerIdAndDeadlineBetweenOrderByDeadlineAscIdAsc(currentUser.id(), from, to);
+        List<JobPosting> postings = jobPostingRepository.findByOwnerIdAndDraftFalseAndDeadlineBetweenOrderByDeadlineAscIdAsc(currentUser.id(), from, to);
         if (postings.isEmpty()) {
             return List.of();
         }

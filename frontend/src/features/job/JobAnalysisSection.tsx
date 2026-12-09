@@ -156,7 +156,7 @@ export function JobAnalysisSection({ jobId }: JobAnalysisSectionProps) {
   )
 }
 
-function AnalysisResult({ analysis }: { analysis: JobAnalysis }) {
+export function AnalysisResult({ analysis }: { analysis: JobAnalysis }) {
   const technicalRequirements = analysis.requirements.filter((r) =>
     ['SKILL', 'CERTIFICATION', 'SOFT_SKILL'].includes(r.category),
   )

@@ -333,3 +333,15 @@ Sprint 4 sonrası planlanan yeni modül uç noktası yoktur; kalan işler `docs/
 **Raporlar (`/api/reports`)** — `POST ?force=` (yalnızca kullanıcı isteğiyle AI) · `GET` · `GET /{id}` · `DELETE /{id}`.
 
 Yeni hata eşlemeleri: `UpstreamUnavailableException` → 502; okunamayan istek gövdesi → 400.
+
+## Sprint 7'de eklenen uç noktalar (Unified Opportunity Analysis, ADR-0008; JWT korumalı, başkasının kaydı 404)
+
+**`/api/opportunities`**
+- `POST /analyze` — gövde: `{ url?, text?, force? }` (`force` Boolean). URL güvenle çekilir; okunamazsa **422** ve "metni yapıştır" mesajı (AI çağrılmaz, sonuç üretilmez). En az 150 karakter metin gerekir (12000'de kesilir). Master CV yoksa hata. Yanıt: ilan özeti, gereksinimler/uyumluluk (deterministik skor), CV stratejisi, proje önerileri, network zekâsı (EXACT/POSSIBLE), sonraki eylemler, `meta` (model, token, gecikme, `cached`, `saved`).
+- `GET /{id}` — kayıtlı analizi yeniden açar.
+- `POST /{id}/save` — taslağı Job Management'a taşır (`draft=false`); başvuru oluşturmaz.
+- `POST /{id}/track` — yalnızca `SAVED` durumlu başvuru oluşturur (idempotent; asla `APPLIED`).
+
+**`GET /api/insights/recommendations`** — AI'sız, deterministik: benzersiz ve güncel analizlerden öğrenme öncelikleri, sık istenen beceriler, sık karşılanmayan zorunlu gereksinimler, hedef roller. En az 3 güncel analiz yoksa öncelik üretilmez; seviyesi bilinmeyen beceri `null`.
+
+`GET /api/dashboard` → `recentAnalyses[]` artık `saved` ve `outdated` alanlarını içerir. Yeni hata eşlemesi: `JobPageUnreadableException` → 422.

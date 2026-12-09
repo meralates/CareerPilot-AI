@@ -5,5 +5,7 @@ public enum ImportOrigin {
     MANUAL,
     SMART_IMPORT,
     BULK_IMPORT,
-    DISCOVERY
+    DISCOVERY,
+    /** Dashboard AI Job Analyzer: analiz edildi, kullanıcı henüz kaydetmedi (draft). */
+    OPPORTUNITY
 }

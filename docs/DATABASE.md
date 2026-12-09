@@ -178,3 +178,8 @@ Yalnızca **ekleme** yapar; hiçbir mevcut kayıt silinmez/yeniden oluşturulmaz
 - `application` + `rejection_reason` (CHECK enum), `company_feedback`.
 - Yeni `career_report` (owner_id → app_user CASCADE, generated_at, model_used, prompt_version, cache_key, tokenlar, content, data_snapshot).
 Gerçek veri korundu: öncesi `pg_dump` yedeği, satır sayıları öncesi/sonrası aynı (app_user 1, skill 25, roadmap 3, roadmap_task 28, resume 1).
+
+## V11 — Unified opportunity analysis (Sprint 7, yalnızca ekleme)
+- `job_posting` + `draft` BOOLEAN NOT NULL DEFAULT FALSE, `content_hash` VARCHAR(64); `import_origin` CHECK kısıtına `OPPORTUNITY` eklendi; indeks `idx_job_posting_owner_content_hash (owner_id, content_hash)`.
+- Yeni `opportunity_analysis` (owner_id → app_user CASCADE, job_posting_id UNIQUE → job_posting CASCADE, job_analysis_id, profile_version_hash, strategy_json, model_used, prompt_version, token sayıları, latency_ms, zaman damgaları).
+- Taslak ilanlar (`draft = true`) liste, takvim ve deadline sorgularından hariç tutulur; kariyer önerilerine dahildir.

@@ -68,5 +68,8 @@ public record DashboardResponse(
             String company,
             String position,
             BigDecimal technicalScore,
-            Instant createdAt) {}
+            Instant createdAt,
+            /** false: yalnızca analiz edildi (draft), henüz Job Management'a kaydedilmedi. */
+            boolean saved,
+            boolean outdated) {}
 }

@@ -64,6 +64,11 @@ public class GlobalExceptionHandler {
                 .body(ApiError.of(HttpStatus.CONFLICT.value(), "Conflict", ex.getMessage()));
     }
 
+    @ExceptionHandler(com.careerpilot.job.fetch.JobPageUnreadableException.class)
+    public ResponseEntity<ApiError> handleJobPageUnreadable(com.careerpilot.job.fetch.JobPageUnreadableException ex) {
+        return ResponseEntity.status(422).body(ApiError.of(422, "Job page unreadable", ex.getMessage()));
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiError> handleBadRequest(BadRequestException ex) {
         ApiError body = ApiError.of(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());

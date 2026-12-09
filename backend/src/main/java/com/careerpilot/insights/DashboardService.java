@@ -191,6 +191,6 @@ public class DashboardService {
         JobPosting job = analysis.getJobPosting();
         return new RecentAnalysis(
                 analysis.getId(), job.getId(), job.getCompany(), job.getPosition(), analysis.getTechnicalScore(),
-                analysis.getCreatedAt());
+                analysis.getCreatedAt(), !job.isDraft(), analysis.isOutdated());
     }
 }

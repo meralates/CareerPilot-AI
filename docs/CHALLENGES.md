@@ -228,3 +228,24 @@ Boot 4'te `RestClient.body(JsonNode.class)` Jackson 3 türlerini bekler; sınıf
 
 ## #39 — Yeni NOT NULL sütun eski test verisini kırdı (Sprint 6)
 `roadmap.title` NOT NULL (V10, geriye dönük doldurulmuş) olduğundan entity'yi doğrudan kaydeden eski bir test hata verdi; üretim kodu başlığı her zaman atar. Test düzeltildi.
+
+## #40 — Jackson 3: eksik primitive alan isteği reddediyor (Sprint 7)
+`FAIL_ON_NULL_FOR_PRIMITIVES` açık olduğundan `boolean force` içermeyen istek gövdesi "Malformed" döndü. İstek kaydı `Boolean force` + `forced()` yardımcısına çevrildi.
+
+## #41 — `.formatted()` içinde `%` (Sprint 7)
+Metin bloğundaki `300%` `UnknownFormatConversion` verdi; `%%` ile kaçırıldı.
+
+## #42 — HTML'den metin çıkarma artefaktları (Sprint 7)
+Satır içi etiketler boşlukla değiştirilince "Java ." gibi kırıklar oluştu; satır içi etiketler boş dizeyle, blok etiketleri (td/th/table/nav…) satır sonuyla değiştirildi. Şirket adı eşleştirmede "A.Ş." → "a s" olarak bölünüyordu; sonek jetonuna normalize edildi.
+
+## #43 — Yerel e2e ortamında `APP_LEGACY_EMAIL` boşluğu (Sprint 7)
+İzole veritabanında V9 `APP_LEGACY_EMAIL` boş olduğu için başlamadı; e2e için kurgusal bir değer verildi.
+
+## #44 — Başarısız URL analizinde eski sonuç görünür kalıyor (Sprint 7, ÇÖZÜLDÜ)
+Yeni bir URL analizi 422 verdiğinde önceki sonuç panelin altında kalıyordu; yanıltıcıydı. Çözüm: `JobAnalyzer` her analiz başında önceki sonucu temizler (vitest testi).
+
+## #45 — Gerçek model, doğrulayıcıların görmediği biçimde şişirdi (Sprint 7 kapanışı)
+Stub'la test edilen doğrulayıcılar sayı/metrik ve kayıt eşleşmesini yakalıyordu; gerçek model ise mesleki özet önerisinde "high-scale", "proven track record", "proficient" gibi CV'de olmayan niteleyiciler ekledi (iki çağrıda da). Aynı çağrıda cinsiyet varsayımı ("she/her") da vardı. Çözüm: prompt kuralları + deterministik `inflatesClaims` koruması + birim testi. Ders: AI kalitesi yalnızca mock ile doğrulanamaz; prompt kuralı tek başına yetmez, çıktı koruması gerekir.
+
+## #46 — DNS rebinding: JDK HttpClient'ta adres sabitlenemiyor (Sprint 7 kapanışı)
+`java.net.http.HttpClient` bağlantıda DNS'i yeniden çözdüğü için doğrulama ile bağlantı arasındaki pencere kapatılamıyordu. Çözüm: doğrulanan `InetAddress`'e doğrudan soket açan minimal HTTP/1.1 taşıma (`PinnedHttpTransport`); HTTPS'te SNI + ana makine adı doğrulaması elle yapılandırıldı; gerçek soketli testler.

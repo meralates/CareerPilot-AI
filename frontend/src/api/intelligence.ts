@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/apiClient'
-import type { CareerReport, CareerReportSummary, RejectionAnalysis, RejectionReason, Skill, SkillGap } from './types'
+import type { CareerRecommendations, CareerReport, CareerReportSummary, RejectionAnalysis, RejectionReason, Skill, SkillGap } from './types'
 
 export const intelligenceApi = {
   skillGap: (role?: string, seniority?: string) => {
@@ -10,6 +10,7 @@ export const intelligenceApi = {
   },
   addLearningGoal: (skillName: string, targetLevel?: number) =>
     apiFetch<Skill>('/api/insights/skill-gap/learning-goal', { method: 'POST', body: JSON.stringify({ skillName, targetLevel }) }),
+  recommendations: () => apiFetch<CareerRecommendations>('/api/insights/recommendations'),
   rejections: () => apiFetch<RejectionAnalysis>('/api/insights/rejections'),
   saveFeedback: (applicationId: number, rejectionReason: RejectionReason | null, companyFeedback: string) =>
     apiFetch<unknown>(`/api/applications/${applicationId}/feedback`, {

@@ -2,12 +2,16 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dashboardApi } from '@/api/dashboard'
+import { intelligenceApi } from '@/api/intelligence'
 import { profileApi } from '@/api/profile'
 import type { DashboardData } from '@/api/types'
 import DashboardPage from './DashboardPage'
 
 vi.mock('@/api/dashboard', () => ({ dashboardApi: { get: vi.fn() } }))
 vi.mock('@/api/profile', () => ({ profileApi: { get: vi.fn() } }))
+vi.mock('@/api/intelligence', () => ({ intelligenceApi: { recommendations: vi.fn(), addLearningGoal: vi.fn() } }))
+vi.mock('@/api/opportunities', () => ({ opportunitiesApi: { analyze: vi.fn(), get: vi.fn(), save: vi.fn(), track: vi.fn() } }))
+vi.mock('@/api/roadmaps', () => ({ roadmapsApi: { createManual: vi.fn() } }))
 
 const EMPTY: DashboardData = {
   overview: {
@@ -39,6 +43,10 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(profileApi.get).mockResolvedValue({ fullName: 'Ada Byron' } as never)
+    vi.mocked(intelligenceApi.recommendations).mockResolvedValue({
+      scope: { totalPostings: 0, analyzedPostings: 0, currentAnalyses: 0, outdatedExcluded: 0, duplicatesIgnored: 0, minimumRequired: 3, sufficient: false, note: null },
+      frequentSkills: [], recurringGaps: [], frequentlyUnmetMandatory: [], learningPriorities: [], targetRoles: [], disclaimer: '',
+    })
   })
 
   it('shows a loading state, then an honest empty state without fake numbers', async () => {
@@ -48,13 +56,14 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText(/fills in from your real activity/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Welcome back, Ada' })).toBeInTheDocument()
-    expect(screen.getByText('Add your first job application.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'AI Job Analyzer' })).toBeInTheDocument()
+    expect(screen.getByText('No applications yet.')).toBeInTheDocument()
     expect(screen.getByText('No interviews scheduled yet.')).toBeInTheDocument()
     expect(screen.getByText('Create your first learning goal.')).toBeInTheDocument()
     // Gerçekten sıfır kayıt: metrikler 0 gösterir, "—" ile gizlenmez
     expect(screen.getByText('Active Learning Goals').parentElement).toHaveTextContent('0')
     expect(screen.getByText('Roadmap Progress').parentElement).toHaveTextContent('0%')
-    expect(screen.queryByText('Next up')).not.toBeInTheDocument()
+    expect(screen.queryByText('Recommended Next Actions')).not.toBeInTheDocument()
   })
 
   it('renders real metrics, links, roadmap progress and next actions', async () => {
@@ -88,11 +97,30 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('link', { name: 'Ada LovelaceX' })).toHaveAttribute('href', '/network/4')
     expect(screen.getByText('Overdue')).toBeInTheDocument()
     expect(screen.getByText('Technical score 72.5')).toBeInTheDocument()
-    expect(screen.getByText('Next up')).toBeInTheDocument()
+    expect(screen.getByText('Recommended Next Actions')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Follow up with Ada Lovelace/ })).toBeInTheDocument()
     for (const label of ['Add Job', 'Add Contact', 'Update Skills', 'View Career Roadmap', 'View Calendar']) {
       expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
     }
+  })
+
+  it('orders the dashboard around the career assistant: analyzer, recommendations, analyses, actions, schedule, stats', async () => {
+    vi.mocked(dashboardApi.get).mockResolvedValue({
+      ...EMPTY,
+      recentAnalyses: [{ analysisId: 9, jobPostingId: 7, company: 'Acme', position: 'Backend Engineer', technicalScore: 72.5, createdAt: '2027-01-02T00:00:00Z', saved: false }],
+      upcomingInterviews: [{ applicationId: 1, jobPostingId: 7, company: 'Acme', position: 'Backend Engineer', date: '2027-02-03', time: '10:30:00' }],
+      followUps: [{ contactId: 4, contactName: 'Ada Lovelace', company: 'X', followUpDate: '2027-01-20', overdue: true }],
+    })
+    renderPage()
+    await screen.findByText('Not saved')
+    const order = ['AI Job Analyzer', 'Personalized Career Recommendations', 'Recent Job Analyses', 'Recommended Next Actions', 'Upcoming Interviews', 'Upcoming Deadlines']
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '')
+    const positions = order.map((name) => headings.findIndex((h) => h.includes(name)))
+    expect(positions.every((p) => p >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+    const stats = screen.getByLabelText('Application statistics')
+    const analyzer = screen.getByRole('heading', { name: 'AI Job Analyzer' })
+    expect(analyzer.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows an error state when loading fails', async () => {

@@ -27,9 +27,12 @@ public class AnalysisIntelligenceController {
     private final RejectionAnalysisService rejectionService;
     private final AnalysisHistoryService historyService;
     private final SkillGapLearningGoalService learningGoalService;
+    private final CareerRecommendationService recommendationService;
 
     public AnalysisIntelligenceController(MarketSkillGapService skillGapService, RejectionAnalysisService rejectionService,
-            AnalysisHistoryService historyService, SkillGapLearningGoalService learningGoalService) {
+            AnalysisHistoryService historyService, SkillGapLearningGoalService learningGoalService,
+            CareerRecommendationService recommendationService) {
+        this.recommendationService = recommendationService;
         this.skillGapService = skillGapService;
         this.rejectionService = rejectionService;
         this.historyService = historyService;
@@ -39,6 +42,11 @@ public class AnalysisIntelligenceController {
     @GetMapping("/insights/skill-gap")
     public SkillGapResponse skillGap(@RequestParam(required = false) String role, @RequestParam(required = false) String seniority) {
         return skillGapService.analyze(role, seniority);
+    }
+
+    @GetMapping("/insights/recommendations")
+    public com.careerpilot.analysis.dto.CareerRecommendationsResponse recommendations() {
+        return recommendationService.recommendations();
     }
 
     @GetMapping("/insights/rejections")

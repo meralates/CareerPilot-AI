@@ -125,6 +125,16 @@ public class JobAnalysisService {
             throw ex;
         }
 
+        return storeSuccess(jobPosting, masterResume, profileVersionHash, cacheKey, validated, completion, promptVersion);
+    }
+
+    /**
+     * Doğrulanmış gereksinimleri kalıcılaştırır ve deterministik puanı hesaplar. {@link #analyze} ve birleşik
+     * Dashboard analizi ({@code OpportunityAnalysisService}) aynı yolu kullanır — böylece iş kuralları tek yerde kalır.
+     */
+    @Transactional
+    public JobAnalysisResponse storeSuccess(JobPosting jobPosting, Resume masterResume, String profileVersionHash,
+            String cacheKey, JobRequirementExtractionResult validated, AiCompletionResult completion, String promptVersion) {
         // Yalnızca SUCCESS satırları önbellek anahtarıyla eşsizdir (bkz. V4 migration). Aynı
         // cache_key'e sahip bir SUCCESS satırı zaten varsa (force=true ile yeniden analiz),
         // yeni satır eklemek yerine yerinde güncellenir — Sprint 3A'daki insert-before-delete
@@ -330,7 +340,7 @@ public class JobAnalysisService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job posting not found: " + jobPostingId));
     }
 
-    private Resume findMasterResume() {
+    public Resume findMasterResume() {
         Long profileId = profileService.getOrCreateProfile().getId();
         return resumeRepository.findByUserProfileIdAndTypeOrderByVersionDesc(profileId, ResumeType.MASTER).stream()
                 .findFirst()
@@ -358,12 +368,17 @@ public class JobAnalysisService {
         return JobAnalysisResponse.from(analysis, requirements);
     }
 
+    /** Bu kullanıcı/ilan/profil sürümü için standart analiz önbellek anahtarı (iş detayı sayfasındaki akışla aynı). */
+    public String analysisCacheKey(JobPosting jobPosting, String profileVersionHash) {
+        return buildCacheKey(jobPosting, openRouterProperties.getModel(), promptTemplate.version(), profileVersionHash);
+    }
+
     private String buildCacheKey(JobPosting jobPosting, String model, String promptVersion, String profileVersionHash) {
         return sha256(currentUser.id() + "|" + jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
                 + sha256(jobPosting.getFullText()) + "|" + profileVersionHash);
     }
 
-    private String sha256(String input) {
+    public static String sha256(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(input.getBytes(StandardCharsets.UTF_8)));

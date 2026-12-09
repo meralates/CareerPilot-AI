@@ -1,12 +1,15 @@
 import { AlertCircle, CalendarDays, Gauge, Plus, Sparkles, Target, UserPlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dashboardApi } from '@/api/dashboard'
+import { opportunitiesApi } from '@/api/opportunities'
 import { profileApi } from '@/api/profile'
-import type { DashboardData } from '@/api/types'
+import type { DashboardData, Opportunity } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { LoadingState } from '@/components/ui/spinner'
+import { CareerRecommendations } from '@/features/dashboard/CareerRecommendations'
+import { JobAnalyzer } from '@/features/dashboard/JobAnalyzer'
 import { SectionCard } from '@/features/dashboard/SectionCard'
 import { ApplicationStatusBadge } from '@/features/job/statusBadge'
 import { ApiError } from '@/lib/apiClient'
@@ -117,6 +120,30 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [fullName, setFullName] = useState<string | null>(null)
+  const [opportunity, setOpportunity] = useState<Opportunity | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const loadDashboard = useCallback(() => {
+    dashboardApi
+      .get()
+      .then(setData)
+      .catch((err) => setError(err instanceof ApiError ? err.message : 'Failed to load the dashboard.'))
+      .finally(() => setIsLoading(false))
+  }, [])
+
+  async function openAnalysis(jobPostingId: number) {
+    try {
+      setOpportunity(await opportunitiesApi.get(jobPostingId))
+      document.getElementById('analyzer-title')?.scrollIntoView?.({ behavior: 'smooth' })
+    } catch {
+      setOpportunity(null) // older analysis without a unified result: the job page shows it
+    }
+  }
+
+  const afterAnalysis = useCallback(() => {
+    setReloadKey((k) => k + 1)
+    loadDashboard()
+  }, [loadDashboard])
 
   useEffect(() => {
     // The greeting is cosmetic: a profile failure must not break the dashboard (and never fakes data).
@@ -124,12 +151,8 @@ export default function DashboardPage() {
       .get()
       .then((profile) => setFullName(profile.fullName))
       .catch(() => setFullName(null))
-    dashboardApi
-      .get()
-      .then(setData)
-      .catch((err) => setError(err instanceof ApiError ? err.message : 'Failed to load the dashboard.'))
-      .finally(() => setIsLoading(false))
-  }, [])
+    loadDashboard()
+  }, [loadDashboard])
 
   if (isLoading) return <PageShell fullName={fullName}><LoadingState label="Loading your dashboard…" /></PageShell>
   if (error || !data) {
@@ -156,16 +179,97 @@ export default function DashboardPage() {
 
   return (
     <PageShell fullName={fullName} careerGoal={data.careerGoal}>
-      <div className="flex flex-wrap gap-2">
-        {QUICK_ACTIONS.map(({ label, to, icon: Icon }) => (
-          <Link key={label} to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        ))}
+      <JobAnalyzer opportunity={opportunity} onOpportunityChange={setOpportunity} onAnalyzed={afterAnalysis} />
+
+      <CareerRecommendations reloadKey={reloadKey} careerGoal={data.careerGoal} />
+
+      <SectionCard
+        title="Recent Job Analyses"
+        to="/jobs"
+        linkLabel="Job Management"
+        empty="No job analyses yet. Paste a job link above to get your first one."
+        isEmpty={data.recentAnalyses.length === 0}
+      >
+        <ul className="divide-y divide-border">
+          {data.recentAnalyses.map((a) => (
+            <li key={a.analysisId} className="flex items-center justify-between gap-3 py-2">
+              <button type="button" onClick={() => void openAnalysis(a.jobPostingId)} className="min-w-0 text-left text-sm hover:underline">
+                <span className="font-medium text-foreground">{a.company}</span>
+                <span className="block truncate text-xs text-muted-foreground">{a.position}</span>
+              </button>
+              <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                {a.saved === false && <Badge variant="outline">Not saved</Badge>}
+                {a.outdated && <Badge variant="warning">Outdated</Badge>}
+                {a.technicalScore !== null ? `Technical score ${a.technicalScore}` : 'No score'}
+                <Link to={`/jobs/${a.jobPostingId}`} className="font-medium text-primary hover:underline">
+                  Open
+                </Link>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
+      {isBrandNew && (
+        <div className="flex items-start gap-3 rounded-lg border border-secondary bg-accent p-5 text-sm text-accent-foreground">
+          <Gauge className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>Your dashboard fills in from your real activity. Start by analyzing a job posting above.</p>
+        </div>
+      )}
+
+      {actions.length > 0 && (
+        <section className="rounded-lg border border-secondary bg-accent p-5">
+          <h2 className="mb-2 text-sm font-semibold text-accent-foreground">Recommended Next Actions</h2>
+          <ul className="space-y-1.5 text-sm">
+            {actions.map((action) => (
+              <li key={action.key}>
+                <Link to={action.to} className="text-accent-foreground hover:underline">
+                  {action.text}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SectionCard title="Upcoming Interviews" to="/calendar" linkLabel="Calendar" empty="No interviews scheduled yet." isEmpty={data.upcomingInterviews.length === 0}>
+          <ul className="divide-y divide-border">
+            {data.upcomingInterviews.map((i, index) => (
+              <li key={`${i.applicationId}-${index}`} className="flex items-center justify-between gap-3 py-2">
+                <Link to={`/jobs/${i.jobPostingId}`} className="min-w-0 text-sm hover:underline">
+                  <span className="font-medium text-foreground">{i.company}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{i.position}</span>
+                </Link>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatIsoDate(i.date)} · {i.time.slice(0, 5)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+
+        <SectionCard title="Upcoming Deadlines" to="/calendar" linkLabel="Calendar" empty="No upcoming deadlines." isEmpty={data.upcomingDeadlines.length === 0}>
+          <ul className="divide-y divide-border">
+            {data.upcomingDeadlines.map((d) => (
+              <li key={d.jobPostingId} className="flex items-center justify-between gap-3 py-2">
+                <Link to={`/jobs/${d.jobPostingId}`} className="min-w-0 text-sm hover:underline">
+                  <span className="font-medium text-foreground">{d.company}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{d.position}</span>
+                </Link>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatIsoDate(d.deadline)}
+                  <Badge variant={d.daysLeft <= 3 ? 'warning' : 'outline'} className="ml-2">
+                    {d.daysLeft === 0 ? 'Today' : `${d.daysLeft}d`}
+                  </Badge>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Application statistics">
         <StatTile label="Active Applications" value={String(overview.activeApplications)} to="/jobs" />
         <StatTile label="Upcoming Interviews" value={String(overview.upcomingInterviews)} to="/calendar" />
         <StatTile label="Network Follow-ups" value={String(overview.pendingFollowUps)} to="/network" />
@@ -187,30 +291,8 @@ export default function DashboardPage() {
         />
       </div>
 
-      {isBrandNew && (
-        <div className="flex items-start gap-3 rounded-lg border border-secondary bg-accent p-5 text-sm text-accent-foreground">
-          <Gauge className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Your dashboard fills in from your real activity. Start by adding your first job application or contact.</p>
-        </div>
-      )}
-
-      {actions.length > 0 && (
-        <section className="rounded-lg border border-secondary bg-accent p-5">
-          <h2 className="mb-2 text-sm font-semibold text-accent-foreground">Next up</h2>
-          <ul className="space-y-1.5 text-sm">
-            {actions.map((action) => (
-              <li key={action.key}>
-                <Link to={action.to} className="text-accent-foreground hover:underline">
-                  {action.text}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title="Recent Applications" to="/jobs" empty="Add your first job application." emptyAction={{ label: 'Add a job', to: '/jobs' }} isEmpty={data.recentApplications.length === 0}>
+        <SectionCard title="Recent Applications" to="/jobs" empty="No applications yet." emptyAction={{ label: 'Open job management', to: '/jobs' }} isEmpty={data.recentApplications.length === 0}>
           <ul className="divide-y divide-border">
             {data.recentApplications.map((a) => (
               <li key={a.applicationId} className="flex items-center justify-between gap-3 py-2">
@@ -219,41 +301,6 @@ export default function DashboardPage() {
                   <span className="block truncate text-xs text-muted-foreground">{a.position}</span>
                 </Link>
                 <ApplicationStatusBadge status={a.status} />
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-
-        <SectionCard title="Upcoming Deadlines" to="/calendar" linkLabel="Calendar" empty="No upcoming deadlines." emptyAction={{ label: 'Add a job with a deadline', to: '/jobs' }} isEmpty={data.upcomingDeadlines.length === 0}>
-          <ul className="divide-y divide-border">
-            {data.upcomingDeadlines.map((d) => (
-              <li key={d.jobPostingId} className="flex items-center justify-between gap-3 py-2">
-                <Link to={`/jobs/${d.jobPostingId}`} className="min-w-0 text-sm hover:underline">
-                  <span className="font-medium text-foreground">{d.company}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{d.position}</span>
-                </Link>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {formatIsoDate(d.deadline)}
-                  <Badge variant={d.daysLeft <= 3 ? 'warning' : 'outline'} className="ml-2">
-                    {d.daysLeft === 0 ? 'Today' : `${d.daysLeft}d`}
-                  </Badge>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-
-        <SectionCard title="Upcoming Interviews" to="/calendar" linkLabel="Calendar" empty="No interviews scheduled yet." emptyAction={{ label: 'Open job management', to: '/jobs' }} isEmpty={data.upcomingInterviews.length === 0}>
-          <ul className="divide-y divide-border">
-            {data.upcomingInterviews.map((i, index) => (
-              <li key={`${i.applicationId}-${index}`} className="flex items-center justify-between gap-3 py-2">
-                <Link to={`/jobs/${i.jobPostingId}`} className="min-w-0 text-sm hover:underline">
-                  <span className="font-medium text-foreground">{i.company}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{i.position}</span>
-                </Link>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {formatIsoDate(i.date)} · {i.time.slice(0, 5)}
-                </span>
               </li>
             ))}
           </ul>
@@ -324,24 +371,16 @@ export default function DashboardPage() {
             </div>
           )}
         </SectionCard>
+      </div>
 
-        <SectionCard title="Recent AI Analysis" to="/jobs" empty="No job analyses yet." emptyAction={{ label: 'Analyze a job posting', to: '/jobs' }} isEmpty={data.recentAnalyses.length === 0}>
-          <ul className="divide-y divide-border">
-            {data.recentAnalyses.map((a) => (
-              <li key={a.analysisId} className="flex items-center justify-between gap-3 py-2">
-                <Link to={`/jobs/${a.jobPostingId}`} className="min-w-0 text-sm hover:underline">
-                  <span className="font-medium text-foreground">{a.company}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{a.position}</span>
-                </Link>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {a.technicalScore !== null ? `Technical score ${a.technicalScore}` : 'No score'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
+      <div className="flex flex-wrap gap-2">
+        {QUICK_ACTIONS.map(({ label, to, icon: Icon }) => (
+          <Link key={label} to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Icon className="h-4 w-4" />
+            {label}
+          </Link>
+        ))}
       </div>
     </PageShell>
   )
 }
-

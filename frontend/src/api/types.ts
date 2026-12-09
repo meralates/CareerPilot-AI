@@ -776,6 +776,9 @@ export interface DashboardData {
     position: string
     technicalScore: number | null
     createdAt: string
+    /** false: analyzed only (draft), not yet saved to Job Management. */
+    saved?: boolean
+    outdated?: boolean
   }[]
 }
 
@@ -1066,4 +1069,133 @@ export interface CareerReportSummary {
   modelUsed: string
   analyzedJobs: number
   submittedApplications: number
+}
+
+
+// --- Unified AI Career Assistant (Sprint 7) ---
+
+export interface OpportunityJob {
+  id: number
+  company: string
+  position: string
+  seniority: string | null
+  location: string | null
+  workMode: string | null
+  url: string | null
+  deadline: string | null
+}
+
+export interface OpportunityCvStrategy {
+  currentCvFocus: string | null
+  targetFocus: string | null
+  needsTailoredCv: boolean
+  recommendation: string
+  experiencesToHighlight: { title: string; reason: string | null; evidence: string }[]
+  professionalSummary: { current: string | null; suggested: string; rationale: string | null } | null
+  technicalSkillsChanges: { action: 'ADD_PROMINENTLY' | 'MOVE_UP' | 'MOVE_DOWN'; skill: string; rationale: string | null }[]
+  wordingExamples: { current: string; suggested: string; rationale: string | null }[]
+}
+
+export interface OpportunityProject {
+  projectId: number
+  name: string
+  relevance: string | null
+  technologies: string[]
+  contributionsToEmphasize: string[]
+}
+
+export interface OpportunityNetworkMatch {
+  contactId: number
+  fullName: string
+  position: string | null
+  company: string | null
+  categories: string[]
+  confidence: 'EXACT' | 'POSSIBLE'
+}
+
+export type OpportunityActionType =
+  | 'REVISE_CV'
+  | 'HIGHLIGHT_PROJECT'
+  | 'STUDY_SKILL'
+  | 'ADD_LEARNING_GOAL'
+  | 'CONTACT_NETWORK'
+  | 'OTHER'
+
+export interface OpportunityAction {
+  priority: Priority
+  type: OpportunityActionType
+  text: string
+  skill: string | null
+  contactId: number | null
+  alreadyLearningGoal: boolean
+}
+
+export interface Opportunity {
+  job: OpportunityJob
+  saved: boolean
+  tracked: boolean
+  compatibility: JobAnalysis
+  assessment: string | null
+  cvStrategy: OpportunityCvStrategy
+  projects: OpportunityProject[]
+  network: { matches: OpportunityNetworkMatch[]; reminder: string | null; note: string | null }
+  nextActions: OpportunityAction[]
+  warnings: string[]
+  meta: {
+    cached: boolean
+    modelUsed: string
+    promptVersion: string
+    inputTokens: number | null
+    outputTokens: number | null
+    latencyMs: number | null
+    analyzedAt: string
+    outdated: boolean
+  }
+  disclaimer: string
+}
+
+export interface CareerSkillFrequency {
+  name: string
+  jobCount: number
+  percent: number
+  mandatoryCount: number
+  gapCount: number
+  mandatoryGapCount: number
+  userLevel: number | null
+  skillId: number | null
+  learningGoal: boolean
+}
+
+export interface CareerRecommendations {
+  scope: {
+    totalPostings: number
+    analyzedPostings: number
+    currentAnalyses: number
+    outdatedExcluded: number
+    duplicatesIgnored: number
+    minimumRequired: number
+    sufficient: boolean
+    note: string | null
+  }
+  frequentSkills: CareerSkillFrequency[]
+  recurringGaps: CareerSkillFrequency[]
+  frequentlyUnmetMandatory: { name: string; category: string | null; jobCount: number; analyzedJobs: number }[]
+  learningPriorities: {
+    name: string
+    skillId: number | null
+    userLevel: number | null
+    learningGoal: boolean
+    jobCount: number
+    analyzedJobs: number
+    mandatoryCount: number
+    rationale: string
+  }[]
+  targetRoles: {
+    title: string
+    jobCount: number
+    averageTechnicalScore: number | null
+    matchesProfileTarget: boolean
+    examples: { jobPostingId: number; company: string }[]
+  }[]
+  disclaimer: string
 }

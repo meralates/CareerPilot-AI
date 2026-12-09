@@ -12,7 +12,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @Query("""
             SELECT j FROM JobPosting j
-            WHERE j.ownerId = :ownerId
+            WHERE j.ownerId = :ownerId AND j.draft = false
               AND (:search IS NULL
                    OR LOWER(j.company) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
                    OR LOWER(j.position) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
@@ -29,14 +29,21 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     java.util.Optional<JobPosting> findByIdAndOwnerId(Long id, Long ownerId);
 
+    /** Draft dahil tüm ilanlar (Career Intelligence: kayıtlı olmasa da analiz edilen ilanlar sayılır). */
+    List<JobPosting> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
+
+    List<JobPosting> findByOwnerIdAndContentHash(Long ownerId, String contentHash);
+
+    List<JobPosting> findByOwnerIdAndUrl(Long ownerId, String url);
+
     List<JobPosting> findByIdInAndOwnerId(java.util.Collection<Long> ids, Long ownerId);
 
-    List<JobPosting> findByOwnerIdAndDeadlineBetweenOrderByDeadlineAscIdAsc(Long ownerId, LocalDate from, LocalDate to);
+    List<JobPosting> findByOwnerIdAndDraftFalseAndDeadlineBetweenOrderByDeadlineAscIdAsc(Long ownerId, LocalDate from, LocalDate to);
 
     /** Son başvuru tarihi geçmemiş ve henüz gerçekten başvurulmamış (SAVED dışı başvurusu olmayan) ilanlar. */
     @Query("""
             SELECT j FROM JobPosting j
-            WHERE j.ownerId = :ownerId AND j.deadline >= :today
+            WHERE j.ownerId = :ownerId AND j.draft = false AND j.deadline >= :today
               AND NOT EXISTS (SELECT 1 FROM Application a
                               WHERE a.jobPosting = j AND a.status <> com.careerpilot.job.ApplicationStatus.SAVED)
             ORDER BY j.deadline ASC, j.id ASC

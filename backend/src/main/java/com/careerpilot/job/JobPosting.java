@@ -74,6 +74,19 @@ public class JobPosting extends BaseEntity {
     @Column(name = "external_id", length = 200)
     private String externalId;
 
+    /** true: Dashboard'dan analiz edilmiş ama kaydedilmemiş ilan (listelerde/takvimde görünmez, başvuru değildir). */
+    @Column(name = "draft", nullable = false)
+    private boolean draft;
+
+    /** İlan metninin SHA-256'sı: aynı metnin yeniden analizinde mevcut kaydı bulmak için. */
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
+
+    public boolean isDraft() { return draft; }
+    public void setDraft(boolean draft) { this.draft = draft; }
+    public String getContentHash() { return contentHash; }
+    public void setContentHash(String contentHash) { this.contentHash = contentHash; }
+
     public com.careerpilot.profile.EmploymentType getEmploymentType() { return employmentType; }
     public void setEmploymentType(com.careerpilot.profile.EmploymentType employmentType) { this.employmentType = employmentType; }
     public String getExperienceRequirements() { return experienceRequirements; }

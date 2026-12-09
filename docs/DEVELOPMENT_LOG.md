@@ -304,3 +304,6 @@ V9 migration, `app_user`, JWT subject=id, `common.CurrentUser`, tüm repository/
 
 ## 2026-12-09 — Sprint 6: Smart Job Management & Career Intelligence
 V10 migration, kontrollü/düzenlenebilir roadmap + geçmiş, Smart/Bulk Import, Arbeitnow Discovery (LinkedIn desteklenmiyor), Market & Skill Gap, ret analizi (belirtilen/çıkarılan ayrı), kullanıcı isteğiyle kariyer raporları. Ayrıntı: `docs/sprint-reports/sprint-06.md`, ADR-0007. Backend 200/200 (1 eski test düzeltildi), frontend 74/74, build temiz, V10 gerçek DB'de, veri korundu. Commit/push yapılmadı.
+
+## 2026-12-09 — Sprint 7: Unified AI Career Assistant
+Dashboard'da AI Job Analyzer: URL/metin → tek AI çağrısıyla uyumluluk + kişiselleştirilmiş CV stratejisi + portföy projeleri + network eşleşmesi + eylemler; önce analiz, sonra kaydet/takip et (taslak ilan). Güvenli URL çekme (SSRF korumalı), deterministik kariyer önerileri (Dashboard). V11, ADR-0008. Backend 245/245, frontend 82/82. Gerçek OpenRouter çağrısı yapılmadı (ayrı onay bekliyor). Ayrıntı: `docs/sprint-reports/sprint-07.md`. Commit/push yapılmadı.
