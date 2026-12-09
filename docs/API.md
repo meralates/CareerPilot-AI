@@ -268,9 +268,34 @@ Body: `{"status": "DONE"}` veya `{"status": "PENDING"}`. Güncellenen görevin a
 
 Toplam: **45 REST uç noktası** (40 + bu 5 yeni: 2 Bulk Job Analysis + 3 AI Career Roadmap).
 
-## Planlanan uç noktalar (Sprint 3E+)
+## Sprint 4'te eklenen uç noktalar (Dashboard, Career Calendar, Application Insights)
 
-| Modül | Taban yol (öneri) |
+Tümü JWT gerektirir (yetkisiz → 401). Hiçbiri AI çağrısı yapmaz; tüm hesaplar backend'de deterministiktir. Tarih/gün sınırları **Europe/Istanbul** (`app.time-zone`, `Clock` bean'i) içindir.
+
+| Modül | Uç noktalar |
 |---|---|
-| Calendar | `/api/calendar` (query-time aggregation, salt okunur + manuel etkinlik CRUD) |
-| Insights | `/api/insights` (salt okunur, dinamik hesaplama) |
+| **Dashboard** | `GET /api/dashboard` |
+| **Career Calendar** | `GET /api/calendar?from=&to=&types=`, `GET /api/calendar/upcoming?limit=`, `GET/POST /api/calendar/events`, `GET/PUT/DELETE /api/calendar/events/{id}` |
+| **Application Insights** | `GET /api/insights?from=&to=&status=&source=&targetRole=` |
+| **Applications (değişen/yeni)** | `PATCH /api/applications/{id}/status` artık `responseSource` + `scheduledAt` kabul eder; yeni: `PATCH /api/applications/{id}/status-events/{eventId}/schedule` |
+
+### `GET /api/dashboard`
+Tek yanıt: `overview` (`totalApplications`, `activeApplications`, `upcomingInterviews`, `pendingFollowUps`, `learningProgress{inProgressGoals,tasksDone,tasksTotal,percent|null}`), `recentApplications` (en fazla 5, SAVED hariç), `upcomingDeadlines` (henüz başvurulmamış ilanlar, tarihe göre), `upcomingInterviews` (planlanmış, REJECTED/WITHDRAWN hariç, bugünün başından itibaren), `followUps` (tamamlanmamış, kişi başına en erken), `careerGoal`, `learningGoals` (IN_PROGRESS), `roadmap` (aktif roadmap görev ilerlemesi veya `null`), `recentAnalyses`. Boş veri → sıfırlar/boş listeler/`null` (uydurma değer yok). Roadmap yüzdesi `DONE görev / toplam görev`'dir, görev yoksa `null`.
+
+### `GET /api/calendar`
+`from`/`to` (YYYY-MM-DD, uçlar dahil, en fazla 366 gün; aksi 400). `types` isteğe bağlı virgüllü liste (`APPLICATION_DEADLINE, INTERVIEW, NETWORK_FOLLOW_UP, LEARNING_DEADLINE, PERSONAL`). Satır: `id` (kaynak-önekli, kararlı: `deadline-12`, `interview-34`, `followup-9`, `skill-3`, `task-7`, `manual-5`), `source` (`AUTOMATIC`|`MANUAL`), `type`, `title`, `date`, `time` (yoksa tüm gün), `description`, `completed` (başvurulmuş ilan / tamamlanmış takip / bitmiş öğrenme hedefi, aksi `null`), `link{type: JOB|CONTACT|LEARNING, id, label}`, `manualEventId`.
+Otomatik kaynaklar: `job_posting.deadline`; `status_event.scheduled_at` (INTERVIEW); `interaction.follow_up_date`; `skill.target_date`; aktif roadmap'in `roadmap_task.due_date`'i.
+`POST/PUT /api/calendar/events` gövdesi: `title` (zorunlu, ≤200), `eventType` (zorunlu), `date` (zorunlu), `time` (isteğe bağlı, `HH:mm`), `description`, `jobPostingId`, `contactId` (geçersiz kimlik → 400).
+
+### `GET /api/insights`
+`metrics` (`totalApplications`, `activeApplications`, `responseRate`/`interviewRate` = `{numerator, denominator, percentage|null, smallSample, sufficientData}` (payda 0 → percentage null; payda 1-2 → gerçek oran + smallSample=true), `offerCount`, `rejectionCount`, `averageResponseTime{days|null, sampleSize, smallSample, sufficientData}`), `granularity` (`WEEK`|`MONTH`), `applicationsOverTime`, `statusDistribution`, `sources`, `targetRoles` (ilk 10), `seniority` (veri yoksa boş), `funnel`, `filterOptions.targetRoles`, `minSampleSize` (=3). Hesap kuralları için bkz. `docs/sprint-reports/sprint-04.md` "Insights hesap tanımları".
+
+### `PATCH /api/applications/{id}/status` (genişletildi)
+Gövde: `status` (zorunlu), `notes`, `responseSource` (`USER_UPDATE` varsayılan | `COMPANY_RESPONSE` | `AUTO_ACKNOWLEDGEMENT`), `scheduledAt` (ISO-8601 an; **yalnızca INTERVIEW**, aksi 400). Yanıt: `firstResponseAt` artık yalnızca `COMPANY_RESPONSE` kayıtlarından türetilir; `interviewDates` artık planlanan (`scheduledAt`) mülakat zamanlarıdır; `statusHistory[]` her kayıtta `responseSource` + `scheduledAt` taşır.
+`PATCH .../status-events/{eventId}/schedule` gövde `{scheduledAt|null}`: bir INTERVIEW kaydının planlanan zamanını ayarlar/temizler (başka durum → 400, başka başvurunun kaydı → 404).
+
+Toplam: **45 + 8 = 53 REST uç noktası** (dashboard 1, calendar 7, insights 1, schedule 1 — `status` mevcut uç nokta genişletildi).
+
+## Planlanan uç noktalar
+
+Sprint 4 sonrası planlanan yeni modül uç noktası yoktur; kalan işler `docs/PROJECT_STATUS.md` "Bilinen gap'ler" bölümündedir.

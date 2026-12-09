@@ -1,0 +1,192 @@
+package com.careerpilot.insights;
+
+import com.careerpilot.analysis.AnalysisStatus;
+import com.careerpilot.analysis.JobAnalysis;
+import com.careerpilot.analysis.JobAnalysisRepository;
+import com.careerpilot.insights.dto.DashboardResponse;
+import com.careerpilot.insights.dto.DashboardResponse.FollowUpReminder;
+import com.careerpilot.insights.dto.DashboardResponse.LearningGoal;
+import com.careerpilot.insights.dto.DashboardResponse.LearningProgress;
+import com.careerpilot.insights.dto.DashboardResponse.Overview;
+import com.careerpilot.insights.dto.DashboardResponse.RecentAnalysis;
+import com.careerpilot.insights.dto.DashboardResponse.RecentApplication;
+import com.careerpilot.insights.dto.DashboardResponse.RoadmapProgress;
+import com.careerpilot.insights.dto.DashboardResponse.UpcomingDeadline;
+import com.careerpilot.insights.dto.DashboardResponse.UpcomingInterview;
+import com.careerpilot.job.ApplicationRepository;
+import com.careerpilot.job.ApplicationStatus;
+import com.careerpilot.job.JobPosting;
+import com.careerpilot.job.JobPostingRepository;
+import com.careerpilot.job.StatusEvent;
+import com.careerpilot.job.StatusEventRepository;
+import com.careerpilot.network.FollowUpService;
+import com.careerpilot.network.FollowUpService.FollowUp;
+import com.careerpilot.profile.LearningStatus;
+import com.careerpilot.profile.SkillRepository;
+import com.careerpilot.profile.UserProfile;
+import com.careerpilot.profile.UserProfileRepository;
+import com.careerpilot.roadmap.ActiveRoadmapProvider;
+import com.careerpilot.roadmap.RoadmapTask;
+import com.careerpilot.roadmap.RoadmapTaskRepository;
+import com.careerpilot.roadmap.RoadmapTaskStatus;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Smart Dashboard: yeni veri üretmez veya saklamaz; mevcut modüllerin kayıtlarını tek bir salt okunur
+ * işlemde özetler. Tüm sayılar gerçek kayıtlardan gelir (sahte/sabit değer ve rastgele yüzde yok).
+ * Tarih/gün sınırları {@link Clock} ile (Europe/Istanbul) belirlenir.
+ */
+@Service
+public class DashboardService {
+
+    private static final int SECTION_LIMIT = 5;
+    private static final Set<ApplicationStatus> ACTIVE_STATUSES =
+            EnumSet.of(ApplicationStatus.APPLIED, ApplicationStatus.ASSESSMENT, ApplicationStatus.INTERVIEW);
+    private static final Set<ApplicationStatus> CLOSED_STATUSES =
+            EnumSet.of(ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN);
+
+    private final ApplicationRepository applicationRepository;
+    private final JobPostingRepository jobPostingRepository;
+    private final StatusEventRepository statusEventRepository;
+    private final FollowUpService followUpService;
+    private final SkillRepository skillRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final ActiveRoadmapProvider activeRoadmapProvider;
+    private final RoadmapTaskRepository roadmapTaskRepository;
+    private final JobAnalysisRepository jobAnalysisRepository;
+    private final Clock clock;
+
+    public DashboardService(
+            ApplicationRepository applicationRepository,
+            JobPostingRepository jobPostingRepository,
+            StatusEventRepository statusEventRepository,
+            FollowUpService followUpService,
+            SkillRepository skillRepository,
+            UserProfileRepository userProfileRepository,
+            ActiveRoadmapProvider activeRoadmapProvider,
+            RoadmapTaskRepository roadmapTaskRepository,
+            JobAnalysisRepository jobAnalysisRepository,
+            Clock clock) {
+        this.applicationRepository = applicationRepository;
+        this.jobPostingRepository = jobPostingRepository;
+        this.statusEventRepository = statusEventRepository;
+        this.followUpService = followUpService;
+        this.skillRepository = skillRepository;
+        this.userProfileRepository = userProfileRepository;
+        this.activeRoadmapProvider = activeRoadmapProvider;
+        this.roadmapTaskRepository = roadmapTaskRepository;
+        this.jobAnalysisRepository = jobAnalysisRepository;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardResponse get() {
+        ZoneId zone = clock.getZone();
+        LocalDate today = LocalDate.now(clock);
+
+        List<UpcomingInterview> interviews = upcomingInterviews(today, zone);
+        List<FollowUp> pending = followUpService.pending();
+        List<LearningGoal> learningGoals = skillRepository
+                .findByLearningStatusOrderByTargetDateAscNameAsc(LearningStatus.IN_PROGRESS).stream()
+                .map(s -> new LearningGoal(
+                        s.getId(), s.getName(), s.getCurrentLevel(), s.getTargetLevel(), s.getLearningGoal(), s.getTargetDate()))
+                .toList();
+        RoadmapProgress roadmap = roadmapProgress();
+
+        Overview overview = new Overview(
+                (int) applicationRepository.countByStatusNot(ApplicationStatus.SAVED),
+                (int) applicationRepository.countByStatusIn(ACTIVE_STATUSES),
+                interviews.size(),
+                pending.size(),
+                new LearningProgress(
+                        learningGoals.size(),
+                        roadmap == null ? 0 : roadmap.tasksDone(),
+                        roadmap == null ? 0 : roadmap.tasksTotal(),
+                        roadmap == null ? null : roadmap.percent()));
+
+        return new DashboardResponse(
+                overview,
+                applicationRepository.findRecentSubmitted(PageRequest.of(0, SECTION_LIMIT)).stream()
+                        .map(a -> new RecentApplication(
+                                a.getId(),
+                                a.getJobPosting().getId(),
+                                a.getJobPosting().getCompany(),
+                                a.getJobPosting().getPosition(),
+                                a.getStatus(),
+                                a.getAppliedDate(),
+                                a.getCreatedAt()))
+                        .toList(),
+                jobPostingRepository.findOpenDeadlinesFrom(today, PageRequest.of(0, SECTION_LIMIT)).stream()
+                        .map(j -> toDeadline(j, today))
+                        .toList(),
+                interviews.stream().limit(SECTION_LIMIT).toList(),
+                pending.stream()
+                        .limit(SECTION_LIMIT)
+                        .map(f -> new FollowUpReminder(
+                                f.contactId(), f.contactName(), f.company(), f.followUpDate(), f.followUpDate().isBefore(today)))
+                        .toList(),
+                userProfileRepository.findAll().stream().findFirst().map(UserProfile::getTargetPosition).orElse(null),
+                learningGoals.stream().limit(SECTION_LIMIT).toList(),
+                roadmap,
+                jobAnalysisRepository.findRecentWithJob(AnalysisStatus.SUCCESS, PageRequest.of(0, SECTION_LIMIT)).stream()
+                        .map(DashboardService::toRecentAnalysis)
+                        .toList());
+    }
+
+    /** Bugünün başlangıcından (Istanbul) itibaren planlanmış, kapanmamış (REJECTED/WITHDRAWN değil) mülakatlar. */
+    private List<UpcomingInterview> upcomingInterviews(LocalDate today, ZoneId zone) {
+        Instant from = today.atStartOfDay(zone).toInstant();
+        Instant to = today.plusYears(1).atStartOfDay(zone).toInstant();
+        return statusEventRepository.findInterviewsScheduledBetween(from, to).stream()
+                .filter(e -> !CLOSED_STATUSES.contains(e.getApplication().getStatus()))
+                .map(e -> toInterview(e, zone))
+                .toList();
+    }
+
+    private static UpcomingInterview toInterview(StatusEvent event, ZoneId zone) {
+        ZonedDateTime local = event.getScheduledAt().atZone(zone);
+        JobPosting job = event.getApplication().getJobPosting();
+        return new UpcomingInterview(
+                event.getApplication().getId(),
+                job.getId(),
+                job.getCompany(),
+                job.getPosition(),
+                local.toLocalDate(),
+                local.toLocalTime().withSecond(0).withNano(0));
+    }
+
+    private static UpcomingDeadline toDeadline(JobPosting job, LocalDate today) {
+        return new UpcomingDeadline(
+                job.getId(), job.getCompany(), job.getPosition(), job.getDeadline(),
+                ChronoUnit.DAYS.between(today, job.getDeadline()));
+    }
+
+    private RoadmapProgress roadmapProgress() {
+        return activeRoadmapProvider.find().map(roadmap -> {
+            List<RoadmapTask> tasks = roadmapTaskRepository.findByRoadmapIdOrderByMonthIndexAscIdAsc(roadmap.getId());
+            int done = (int) tasks.stream().filter(t -> t.getStatus() == RoadmapTaskStatus.DONE).count();
+            Integer percent = tasks.isEmpty() ? null : (int) Math.round(done * 100.0 / tasks.size());
+            return new RoadmapProgress(
+                    roadmap.getId(), roadmap.getTargetRole(), roadmap.getHorizonMonths(), done, tasks.size(), percent,
+                    roadmap.isOutdated());
+        }).orElse(null);
+    }
+
+    private static RecentAnalysis toRecentAnalysis(JobAnalysis analysis) {
+        JobPosting job = analysis.getJobPosting();
+        return new RecentAnalysis(
+                analysis.getId(), job.getId(), job.getCompany(), job.getPosition(), analysis.getTechnicalScore(),
+                analysis.getCreatedAt());
+    }
+}

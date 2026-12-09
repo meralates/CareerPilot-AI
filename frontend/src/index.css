@@ -49,6 +49,14 @@
   --color-warning: #b45309;
   --color-warning-foreground: #ffffff;
 
+  /* Grafik / takvim etkinlik türü paleti (Sprint 4) — yalnızca token olarak kullanılır, ham hex yok.
+     Renk tek başına anlam taşımaz: her kullanımın yanında metin etiketi/ikon bulunur. */
+  --color-chart-1: #4d6b56; /* Sage — birincil seri */
+  --color-chart-2: #8fae98; /* Açık sage */
+  --color-chart-3: #b8924a; /* Kum altını */
+  --color-chart-4: #6b7f8c; /* Gri-mavi */
+  --color-chart-5: #a5674f; /* Kil */
+
   /* Çerçeve / odak */
   --color-border: #e0e5dc;
   --color-input: #e0e5dc;

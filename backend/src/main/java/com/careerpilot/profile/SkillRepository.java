@@ -1,5 +1,6 @@
 package com.careerpilot.profile;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,4 +26,8 @@ public interface SkillRepository extends JpaRepository<Skill, Long> {
             @Param("category") String category,
             @Param("currentLevel") Short currentLevel,
             @Param("learningStatus") LearningStatus learningStatus);
+
+    List<Skill> findByTargetDateBetweenOrderByTargetDateAscIdAsc(LocalDate from, LocalDate to);
+
+    List<Skill> findByLearningStatusOrderByTargetDateAscNameAsc(LearningStatus learningStatus);
 }

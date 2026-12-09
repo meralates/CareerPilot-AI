@@ -109,12 +109,20 @@ Bir ayın betimsel alanları (`objective`/`prioritySkills`/...) `roadmap.content
 ### Application Insights gerçek başvuru filtresi
 `status = 'SAVED'` olan kayıtlar **henüz başvurulmamış** demektir; Insights hesaplamaları her zaman `status <> 'SAVED'` filtresiyle çalışır. `idx_application_status` bu filtreyi hızlandırır.
 
+### V7 (Sprint 4): geri dönüş kaynağı, planlanan mülakat, manuel takvim alanları
+- `status_event.response_source` (`USER_UPDATE` | `COMPANY_RESPONSE` | `AUTO_ACKNOWLEDGEMENT`, NOT NULL, varsayılan `USER_UPDATE`, CHECK): durum değişikliğini kimin yaptığını ayırır. Mevcut kayıtlar `USER_UPDATE` kalır — **geçmişe dönük şirket geri dönüşü uydurulmaz**. Response Rate yalnızca `COMPANY_RESPONSE` sayar.
+- `status_event.scheduled_at TIMESTAMPTZ` (nullable) + kısmi index `idx_status_event_scheduled_at`: INTERVIEW kaydının **planlanan** zamanı. `event_at` yalnızca "durum değişikliğinin kaydedildiği an"dır; önceden mülakat tarihi olarak kullanılması hatalıydı.
+- `calendar_event`: `event_type` (CHECK, varsayılan `PERSONAL`), `event_time TIME` (nullable; tüm gün = null), `job_posting_id` / `contact_id` (nullable FK, **`ON DELETE SET NULL`** — ilişkili kayıt silinirse etkinlik kalır, bağlantı boşalır). `notes` sütunu API'de `description` olarak sunulur.
+- `idx_skill_target_date`: öğrenme hedefi tarih aralığı sorguları için.
+- Tablo/sütun eklenmedi: otomatik takvim olayları ve Insights hâlâ query-time hesaplanır.
+
 ### İlk geri dönüş / mülakat tarihi: tek kaynak
 Bu tarihler ayrı sütunlar olarak **tekrarlanmaz** — `status_event` tablosundaki tarihli durum geçmişinden türetilir (ör. "ilk geri dönüş" = `status NOT IN ('SAVED','APPLIED')` olan ilk event; "mülakat tarihi" = `status = 'INTERVIEW'` olan event). `idx_status_event_application_event_at (application_id, event_at)` bu sorguları destekler.
 
 ### Query-time aggregation (Calendar & Insights)
 - **Career Calendar**: `calendar_event` tablosu yalnızca **manuel** eklenen etkinlikleri tutar. Başvuru son tarihleri (`job_posting.deadline`), mülakat/durum tarihleri (`status_event`), network takip tarihleri (`interaction.follow_up_date`) ve öğrenme hedefleri (`roadmap_task.due_date`) ayrı bir senkronizasyon tablosu olmadan, sorgu zamanında bu tablolardan birleştirilir.
-- **Application Insights**: Kendi tablosu yoktur; `application` + `status_event` üzerinden dinamik hesaplanır.
+- **Application Insights**: Kendi tablosu yoktur; `application` + `status_event` üzerinden dinamik hesaplanır. Dashboard da aynı şekilde yalnızca okur.
+- **Takip tarihi kuralı** (`FollowUpService`, takvim ve dashboard ortak): aynı kişiyle takip tarihinde/sonrasında başka bir görüşme kaydedildiyse takip "tamamlanmış" sayılır; INACTIVE kişilerin takipleri hatırlatılmaz.
 
 Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendislik karmaşıklığından kaçın" ilkesiyle uyumludur: ekstra senkronizasyon kodu/tutarlılık riski yoktur.
 

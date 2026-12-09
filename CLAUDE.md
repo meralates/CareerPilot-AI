@@ -78,7 +78,7 @@ com.careerpilot.roadmap   — Roadmap, RoadmapTask, AI Career Roadmap
 com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrulama, cache
 ```
 
-Bağımlılık yönü tek taraflı: `analysis`/`roadmap`/`profile` → `ai`; `roadmap` → `analysis` (Bulk Job Analysis özetini ve `ProfileSnapshotBuilder`'ı yeniden kullanmak için, Sprint 3D); `calendar`/`insights` → `job`/`network`/`roadmap` (salt okunur). Döngüsel bağımlılık yok.
+Bağımlılık yönü tek taraflı: `analysis`/`roadmap`/`profile` → `ai`; `roadmap` → `analysis` (Bulk Job Analysis özetini ve `ProfileSnapshotBuilder`'ı yeniden kullanmak için, Sprint 3D); `calendar` → `job`/`network`/`roadmap`/`profile` (salt okunur; `profile` yalnızca öğrenme hedefi tarihleri için); `insights` (Application Insights + Dashboard) → `job`/`network`/`roadmap`/`profile`/`analysis` (salt okunur; Sprint 4'te kullanıcı tarafından onaylandı). `calendar`/`insights` hiçbir modüle yazmaz ve AI kullanmaz. Döngüsel bağımlılık yok.
 
 ## Test altyapısı (backend)
 

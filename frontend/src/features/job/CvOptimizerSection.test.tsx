@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { cvOptimizationApi } from '@/api/cvOptimization'
 import { resumeApi } from '@/api/resume'
 import type { CvOptimization, Resume } from '@/api/types'
@@ -71,6 +71,18 @@ const baseOptimization: CvOptimization = {
 }
 
 describe('CvOptimizerSection', () => {
+  // Kök neden (Sprint 4 kapanış incelemesi): bileşen koşullu olarak Radix Select'i bağlar; jsdom'da bu
+  // İLK bağlama ~600-900 ms'lik tek seferlik bir soğuk-başlangıç maliyetidir ve onu ilk kez yapan test
+  // (Application CV seçili olan) varsayılan 1 sn'lik findBy sınırına çok yakın kalıyordu; CPU yükü altında
+  // aşıyordu. Davranış hatası yok. Maliyet burada, zamanlı hiçbir iddianın dışında BİR KEZ ödenir.
+  beforeAll(async () => {
+    vi.mocked(resumeApi.list).mockResolvedValue([applicationResume])
+    vi.mocked(cvOptimizationApi.getLatest).mockRejectedValue(new ApiError(404, 'No CV optimization yet'))
+    renderSection()
+    await screen.findByText('No CV optimization yet', undefined, { timeout: 15000 })
+    cleanup()
+  })
+
   it('shows an upload prompt when there is no Application CV yet', async () => {
     vi.mocked(resumeApi.list).mockResolvedValue([])
 

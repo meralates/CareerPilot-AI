@@ -197,11 +197,17 @@ export type ApplicationStatus =
   | 'REJECTED'
   | 'WITHDRAWN'
 
+/** Durum değişikliğinin kaynağı: yalnızca COMPANY_RESPONSE gerçek şirket geri dönüşü sayılır. */
+export type ResponseSource = 'USER_UPDATE' | 'COMPANY_RESPONSE' | 'AUTO_ACKNOWLEDGEMENT'
+
 export interface StatusEvent {
   id: number
   status: ApplicationStatus
   eventAt: string
   notes: string | null
+  responseSource: ResponseSource
+  /** Yalnızca INTERVIEW kayıtları için planlanan mülakat zamanı (ISO instant). */
+  scheduledAt: string | null
 }
 
 export interface Application {
@@ -588,4 +594,133 @@ export interface Roadmap {
   totalTaskCount: number
   progressPercentage: number | null
   disclaimer: string
+}
+
+// --- Dashboard ---
+
+export interface DashboardOverview {
+  totalApplications: number
+  activeApplications: number
+  upcomingInterviews: number
+  pendingFollowUps: number
+  learningProgress: { inProgressGoals: number; tasksDone: number; tasksTotal: number; percent: number | null }
+}
+
+export interface DashboardData {
+  overview: DashboardOverview
+  recentApplications: {
+    applicationId: number
+    jobPostingId: number
+    company: string
+    position: string
+    status: ApplicationStatus
+    appliedDate: string | null
+    createdAt: string
+  }[]
+  upcomingDeadlines: { jobPostingId: number; company: string; position: string; deadline: string; daysLeft: number }[]
+  upcomingInterviews: {
+    applicationId: number
+    jobPostingId: number
+    company: string
+    position: string
+    date: string
+    time: string
+  }[]
+  followUps: { contactId: number; contactName: string; company: string | null; followUpDate: string; overdue: boolean }[]
+  careerGoal: string | null
+  learningGoals: {
+    skillId: number
+    name: string
+    currentLevel: number
+    targetLevel: number
+    learningGoal: string | null
+    targetDate: string | null
+  }[]
+  roadmap: {
+    roadmapId: number
+    targetRole: string
+    horizonMonths: number
+    tasksDone: number
+    tasksTotal: number
+    percent: number | null
+    outdated: boolean
+  } | null
+  recentAnalyses: {
+    analysisId: number
+    jobPostingId: number
+    company: string
+    position: string
+    technicalScore: number | null
+    createdAt: string
+  }[]
+}
+
+// --- Calendar ---
+
+export type CalendarEventType =
+  | 'APPLICATION_DEADLINE'
+  | 'INTERVIEW'
+  | 'NETWORK_FOLLOW_UP'
+  | 'LEARNING_DEADLINE'
+  | 'PERSONAL'
+
+export interface CalendarEntry {
+  id: string
+  source: 'AUTOMATIC' | 'MANUAL'
+  type: CalendarEventType
+  title: string
+  date: string
+  time: string | null
+  description: string | null
+  completed: boolean | null
+  link: { type: 'JOB' | 'CONTACT' | 'LEARNING'; id: number | null; label: string } | null
+  manualEventId: number | null
+}
+
+export interface CalendarEventInput {
+  title: string
+  eventType: CalendarEventType
+  date: string
+  time?: string | null
+  description?: string | null
+  jobPostingId?: number | null
+  contactId?: number | null
+}
+
+export interface CalendarEventDetail extends Required<Omit<CalendarEventInput, 'time' | 'description'>> {
+  id: number
+  time: string | null
+  description: string | null
+}
+
+// --- Insights ---
+
+export interface RateMetric {
+  numerator: number
+  denominator: number
+  percentage: number | null
+  /** Payda 1 veya 2: gerçek oran, ama "Small sample size" uyarısı gerekir. */
+  smallSample: boolean
+  sufficientData: boolean
+}
+
+export interface InsightsData {
+  metrics: {
+    totalApplications: number
+    activeApplications: number
+    responseRate: RateMetric
+    interviewRate: RateMetric
+    offerCount: number
+    rejectionCount: number
+    averageResponseTime: { days: number | null; sampleSize: number; smallSample: boolean; sufficientData: boolean }
+  }
+  granularity: 'WEEK' | 'MONTH'
+  applicationsOverTime: { start: string; count: number }[]
+  statusDistribution: { label: string; count: number }[]
+  sources: { label: string; count: number }[]
+  targetRoles: { label: string; count: number }[]
+  seniority: { label: string; count: number }[]
+  funnel: { stage: string; count: number; percentOfApplied: number | null }[]
+  filterOptions: { targetRoles: string[] }
+  minSampleSize: number
 }

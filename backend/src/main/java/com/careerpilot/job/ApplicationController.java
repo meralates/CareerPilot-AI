@@ -2,6 +2,7 @@ package com.careerpilot.job;
 
 import com.careerpilot.job.dto.ApplicationRequest;
 import com.careerpilot.job.dto.ApplicationResponse;
+import com.careerpilot.job.dto.InterviewScheduleRequest;
 import com.careerpilot.job.dto.StatusChangeRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -52,6 +53,15 @@ public class ApplicationController {
     @PatchMapping("/{id}/status")
     public ApplicationResponse changeStatus(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return applicationService.changeStatus(id, request);
+    }
+
+    /** Bir INTERVIEW kaydının planlanan zamanını ayarlar/temizler. */
+    @PatchMapping("/{id}/status-events/{eventId}/schedule")
+    public ApplicationResponse scheduleInterview(
+            @PathVariable Long id,
+            @PathVariable Long eventId,
+            @Valid @RequestBody InterviewScheduleRequest request) {
+        return applicationService.scheduleInterview(id, eventId, request);
     }
 
     @DeleteMapping("/{id}")

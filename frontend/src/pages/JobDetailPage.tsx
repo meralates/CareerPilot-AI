@@ -10,23 +10,29 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
+import type { StatusChangeOptions } from '@/api/application'
 import { ApplicationFormDialog } from '@/features/job/ApplicationFormDialog'
+import { ScheduleInterviewDialog } from '@/features/job/ScheduleInterviewDialog'
+import { StatusChangeDialog } from '@/features/job/StatusChangeDialog'
 import { CvOptimizerSection } from '@/features/job/CvOptimizerSection'
 import { InterviewPreparationSection } from '@/features/job/InterviewPreparationSection'
 import { JobAnalysisSection } from '@/features/job/JobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
 import { ApplicationStatusBadge } from '@/features/job/statusBadge'
 import { ApiError } from '@/lib/apiClient'
+import { formatInstantIstanbul } from '@/lib/istanbul'
 
 const STATUSES: ApplicationStatus[] = ['SAVED', 'APPLIED', 'ASSESSMENT', 'INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN']
 
 export default function JobDetailPage() {
   const { jobId } = useParams<{ jobId: string }>()
   const navigate = useNavigate()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess } = useToast()
   const [job, setJob] = useState<JobPosting | null>(null)
   const [applications, setApplications] = useState<Application[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
+  const [pendingStatus, setPendingStatus] = useState<{ application: Application; status: ApplicationStatus } | null>(null)
+  const [scheduling, setScheduling] = useState<{ application: Application; eventId: number; scheduledAt: string | null } | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -80,14 +86,19 @@ export default function JobDetailPage() {
     setApplicationDialogOpen(true)
   }
 
-  async function handleStatusChange(application: Application, status: ApplicationStatus) {
-    try {
-      const updated = await applicationApi.changeStatus(application.id, status)
-      setApplications((current) => current.map((a) => (a.id === updated.id ? updated : a)))
-      showSuccess(`Status changed to ${status}.`)
-    } catch (err) {
-      showError(err instanceof ApiError ? err.message : 'Could not change the status.')
-    }
+  async function handleStatusChange(options: StatusChangeOptions) {
+    if (!pendingStatus) return
+    const { application, status } = pendingStatus
+    const updated = await applicationApi.changeStatus(application.id, status, options)
+    setApplications((current) => current.map((a) => (a.id === updated.id ? updated : a)))
+    showSuccess(`Status changed to ${status}.`)
+  }
+
+  async function handleSchedule(scheduledAt: string | null) {
+    if (!scheduling) return
+    const updated = await applicationApi.scheduleInterview(scheduling.application.id, scheduling.eventId, scheduledAt)
+    setApplications((current) => current.map((a) => (a.id === updated.id ? updated : a)))
+    showSuccess(scheduledAt ? 'Interview date saved.' : 'Interview date cleared.')
   }
 
   if (isLoading) return <LoadingState label="Loading job posting…" />
@@ -175,7 +186,7 @@ export default function JobDetailPage() {
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Select value={application.status} onValueChange={(value) => handleStatusChange(application, value as ApplicationStatus)}>
+                  <Select value={application.status} onValueChange={(value) => setPendingStatus({ application, status: value as ApplicationStatus })}>
                     <SelectTrigger className="w-44">
                       <SelectValue />
                     </SelectTrigger>
@@ -203,7 +214,7 @@ export default function JobDetailPage() {
               )}
               {application.interviewDates.length > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Interview dates: {application.interviewDates.map((d) => new Date(d).toLocaleDateString()).join(', ')}
+                  Interviews: {application.interviewDates.map((d) => formatInstantIstanbul(d)).join(', ')}
                 </p>
               )}
 
@@ -215,8 +226,31 @@ export default function JobDetailPage() {
                       <Badge variant="outline" className="mr-2">
                         {event.status}
                       </Badge>
-                      {new Date(event.eventAt).toLocaleString()}
+                      {formatInstantIstanbul(event.eventAt)}
                       {event.notes ? ` — ${event.notes}` : ''}
+                      {event.responseSource === 'COMPANY_RESPONSE' && (
+                        <Badge variant="success" className="ml-2">
+                          Company response
+                        </Badge>
+                      )}
+                      {event.responseSource === 'AUTO_ACKNOWLEDGEMENT' && (
+                        <Badge variant="outline" className="ml-2">
+                          Auto-acknowledgement
+                        </Badge>
+                      )}
+                      {event.status === 'INTERVIEW' && (
+                        <>
+                          {' · '}
+                          {event.scheduledAt ? `Scheduled ${formatInstantIstanbul(event.scheduledAt)}` : 'No date set'}
+                          <button
+                            type="button"
+                            className="ml-2 text-primary underline"
+                            onClick={() => setScheduling({ application, eventId: event.id, scheduledAt: event.scheduledAt })}
+                          >
+                            {event.scheduledAt ? 'Change' : 'Set date'}
+                          </button>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -226,6 +260,18 @@ export default function JobDetailPage() {
         </div>
       )}
 
+      <StatusChangeDialog
+        open={pendingStatus !== null}
+        onOpenChange={(open) => !open && setPendingStatus(null)}
+        status={pendingStatus?.status ?? null}
+        onSubmit={handleStatusChange}
+      />
+      <ScheduleInterviewDialog
+        open={scheduling !== null}
+        onOpenChange={(open) => !open && setScheduling(null)}
+        scheduledAt={scheduling?.scheduledAt ?? null}
+        onSubmit={handleSchedule}
+      />
       <JobFormDialog open={editDialogOpen} onOpenChange={setEditDialogOpen} job={job} onSubmit={handleUpdateJob} />
       <ApplicationFormDialog
         open={applicationDialogOpen}

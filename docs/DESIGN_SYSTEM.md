@@ -119,3 +119,17 @@ Tüm oranlar standart WCAG göreli parlaklık formülüyle hesaplanmıştır (AA
 ## Uyumluluk kapsamı
 
 Bu revizyon yalnızca **görsel/stil** katmanını kapsar. Değiştirilmeyenler: authentication mantığı, routing yapısı (path'ler, guard'lar), backend, veritabanı şeması. `AppLayout`, `LoginPage` gibi dosyalarda yalnızca `className` ve JSX stil yapısı değişti; `onClick`, `to`, state mantığı aynen korundu.
+
+## Grafik ve takvim etkinlik paleti (Sprint 4)
+
+`index.css` `@theme` bloğuna eklendi — grafikler ve takvim etkinlik türleri **yalnızca** bu token'ları (`var(--color-chart-N)` / `bg-chart-N`) kullanır, ham hex yoktur.
+
+| Token | Değer | Kullanım |
+|---|---|---|
+| `--color-chart-1` | `#4d6b56` | Birincil seri (primary ile aynı), Interview etkinliği |
+| `--color-chart-2` | `#8fae98` | İkinci seri (açık sage) |
+| `--color-chart-3` | `#b8924a` | Üçüncü seri (kum altını), Learning deadline |
+| `--color-chart-4` | `#6b7f8c` | Dördüncü seri (gri-mavi), Network follow-up |
+| `--color-chart-5` | `#a5674f` | Beşinci seri (kil), Application deadline |
+
+Erişilebilirlik: renk tek başına anlam taşımaz — etkinlik türleri her zaman metin etiketi + ikonla, grafikler eksen etiketi + `role="img"` açıklamasıyla birlikte sunulur. Takvimde "Personal event" `muted-foreground` noktasıyla gösterilir.

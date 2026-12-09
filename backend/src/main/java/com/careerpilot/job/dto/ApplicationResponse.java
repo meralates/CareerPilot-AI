@@ -3,6 +3,7 @@ package com.careerpilot.job.dto;
 import com.careerpilot.job.Application;
 import com.careerpilot.job.ApplicationSource;
 import com.careerpilot.job.ApplicationStatus;
+import com.careerpilot.job.ResponseSource;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -22,16 +23,14 @@ public record ApplicationResponse(
 
     public static ApplicationResponse from(Application application, List<StatusEventResponse> statusHistory) {
         Instant firstResponseAt = statusHistory.stream()
-                .filter(event -> event.status() == ApplicationStatus.ASSESSMENT
-                        || event.status() == ApplicationStatus.INTERVIEW
-                        || event.status() == ApplicationStatus.OFFER
-                        || event.status() == ApplicationStatus.REJECTED)
+                .filter(event -> event.responseSource() == ResponseSource.COMPANY_RESPONSE)
                 .map(StatusEventResponse::eventAt)
                 .min(Instant::compareTo)
                 .orElse(null);
         List<Instant> interviewDates = statusHistory.stream()
-                .filter(event -> event.status() == ApplicationStatus.INTERVIEW)
-                .map(StatusEventResponse::eventAt)
+                .filter(event -> event.status() == ApplicationStatus.INTERVIEW && event.scheduledAt() != null)
+                .map(StatusEventResponse::scheduledAt)
+                .sorted()
                 .toList();
         return new ApplicationResponse(
                 application.getId(),

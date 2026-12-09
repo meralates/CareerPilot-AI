@@ -1,5 +1,7 @@
 package com.careerpilot.job;
 
+import java.util.List;
+import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,4 +24,16 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
             @Param("seniority") String seniority,
             @Param("workMode") WorkMode workMode,
             Pageable pageable);
+
+    List<JobPosting> findByDeadlineBetweenOrderByDeadlineAscIdAsc(LocalDate from, LocalDate to);
+
+    /** Son başvuru tarihi geçmemiş ve henüz gerçekten başvurulmamış (SAVED dışı başvurusu olmayan) ilanlar. */
+    @Query("""
+            SELECT j FROM JobPosting j
+            WHERE j.deadline >= :today
+              AND NOT EXISTS (SELECT 1 FROM Application a
+                              WHERE a.jobPosting = j AND a.status <> com.careerpilot.job.ApplicationStatus.SAVED)
+            ORDER BY j.deadline ASC, j.id ASC
+            """)
+    List<JobPosting> findOpenDeadlinesFrom(@Param("today") LocalDate today, Pageable pageable);
 }

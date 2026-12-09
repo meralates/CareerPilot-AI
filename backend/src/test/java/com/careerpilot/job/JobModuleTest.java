@@ -85,7 +85,8 @@ class JobModuleTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INTERVIEW"))
                 .andExpect(jsonPath("$.statusHistory", hasSize(2)))
-                .andExpect(jsonPath("$.interviewDates", hasSize(1)));
+                // Planlanan zaman verilmediği için mülakat tarihi YOK (event_at kayıt anıdır, mülakat zamanı değil).
+                .andExpect(jsonPath("$.interviewDates", hasSize(0)));
 
         mockMvc.perform(patch("/api/applications/" + applicationId + "/status")
                         .contentType("application/json")
@@ -108,9 +109,16 @@ class JobModuleTest {
 
         mockMvc.perform(get("/api/applications/" + applicationId)).andExpect(jsonPath("$.firstResponseAt").doesNotExist());
 
+        // Kullanıcının kendi durum güncellemesi (varsayılan USER_UPDATE) şirket geri dönüşü SAYILMAZ.
         mockMvc.perform(patch("/api/applications/" + applicationId + "/status")
                         .contentType("application/json")
                         .content("{\"status\":\"REJECTED\"}"))
+                .andExpect(jsonPath("$.firstResponseAt").doesNotExist());
+
+        // Yalnızca açıkça COMPANY_RESPONSE olarak işaretlenen kayıt geri dönüştür.
+        mockMvc.perform(patch("/api/applications/" + applicationId + "/status")
+                        .contentType("application/json")
+                        .content("{\"status\":\"REJECTED\",\"responseSource\":\"COMPANY_RESPONSE\"}"))
                 .andExpect(jsonPath("$.firstResponseAt").exists());
     }
 

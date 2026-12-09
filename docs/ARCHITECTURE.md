@@ -27,8 +27,8 @@ com.careerpilot.profile   — UserProfile, Education, WorkExperience, Certificat
 com.careerpilot.job       — JobPosting, Application, StatusEvent
 com.careerpilot.network   — Contact, Category, Interaction, Referral
 com.careerpilot.analysis  — JobAnalysis, Requirement, Preparation (JobAnalysis/Requirement + TechnicalScoreCalculator Sprint 3B'de implemente edildi)
-com.careerpilot.calendar  — CalendarEvent (yalnızca manuel; otomatik yansıma query-time)
-com.careerpilot.insights  — (entity yok — Application Insights dinamik hesaplanır)
+com.careerpilot.calendar  — CalendarEvent (yalnızca manuel; otomatik yansıma query-time) + CalendarService/Controller (Sprint 4B)
+com.careerpilot.insights  — (entity yok) Application Insights (saf InsightsCalculator) + Dashboard (DashboardService), Sprint 4
 com.careerpilot.roadmap   — Roadmap, RoadmapTask
 com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrulama (Sprint 3A'da implemente edildi)
 ```
@@ -39,8 +39,8 @@ com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrula
 analysis ──▶ job, profile, ai
 roadmap  ──▶ profile, ai
 job      ──▶ profile (Resume), network (Contact)
-calendar ──▶ job, network, roadmap   (salt okunur, query-time)
-insights ──▶ job                     (salt okunur, query-time)
+calendar ──▶ job, network, roadmap, profile(skill)  (salt okunur, query-time)
+insights ──▶ job, network, roadmap, profile, analysis (salt okunur; Dashboard için — Sprint 4 genişletmesi)
 profile  ──▶ ai (PDF ayrıştırma, Sprint 3)
 ```
 
@@ -48,6 +48,13 @@ Hiçbir modül kendisine bağımlı olan bir modüle geri referans vermez (örn.
 
 ### Katman sırası (her modül içinde)
 `controller → service → repository (Spring Data JPA) → entity`. Sprint 2 itibarıyla `profile`, `job` ve `network` modüllerinin tam katmanı (controller/service/repository/DTO) mevcuttur — toplam 31 REST uç noktası (bkz. [API.md](API.md)). Sprint 3A'da `ai` modülü (OpenRouter client, prompt/şema) ve `profile` modülüne AI CV ayrıştırma + `Language` slice'ı eklendi. Sprint 3B'de `analysis` modülünün tam katmanı (`JobAnalysisService`/`JobAnalysisController` + saf `TechnicalScoreCalculator`) AI iş ilanı uyumluluk analizi (FR-04) için implemente edildi (bkz. aşağıdaki "AI modülü" bölümü). `calendar`, `insights`, `roadmap` hâlâ yalnızca entity/package-info seviyesindedir (Sprint 3C+).
+
+## Sprint 4: Dashboard / Calendar / Insights
+- **Kural tek yerde**: takip tarihi kuralı `network.FollowUpService`, "aktif roadmap" `roadmap.ActiveRoadmapProvider`, "bugün/saat dilimi" `common.TimeConfig` (`Clock`, Europe/Istanbul) içindedir; Calendar ve Dashboard aynı kuralı paylaşır, böylece iki ekran birbiriyle çelişmez.
+- **Insights çekirdeği saf**: `InsightsCalculator` veritabanı/AI bilmez (`ApplicationFacts` girdisi); `ApplicationInsightsService` yalnızca iki sorgu çalıştırır (başvurular+ilan `JOIN FETCH`, durum geçmişleri `IN`) — N+1 yok.
+- **Okuma servisleri `readOnly`**: yazma yapmazlar; profil yoksa oluşturmazlar (`ProfileService.getOrCreateProfile()` bilerek kullanılmaz — bkz. CHALLENGES #25).
+- **Bağımlılık genişlemesi (CLAUDE.md'deki yönü genişletir)**: `insights → profile, analysis` (Dashboard'un kariyer hedefi, öğrenme hedefleri ve son analizler için salt okunur okuması) ve `calendar → profile(skill)`. Döngü yok. Onay için bkz. sprint-04.md "Kullanıcı onayı bekleyen kararlar".
+- **Frontend**: `lib/istanbul.ts` tüm gün/saat dönüşümlerinin tek yeridir; grafik renkleri yalnızca `--color-chart-*` token'larından gelir.
 
 ## AI modülü (Sprint 3A)
 

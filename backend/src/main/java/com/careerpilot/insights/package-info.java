@@ -1,7 +1,6 @@
 /**
- * Application Insights (FR-14): kendi tablosu yoktur, {@code job} modülündeki
- * Application/StatusEvent verisinden query-time olarak dinamik hesaplanır.
- * {@code status = SAVED} olan kayıtlar istatistiklere dahil edilmez.
- * Servis/controller katmanı Sprint 2'de eklenecektir.
+ * Application Insights (FR-14) ve Smart Dashboard: kendi tablosu yoktur; {@code job}, {@code network},
+ * {@code profile}, {@code roadmap} ve {@code analysis} verisinden query-time, salt okunur ve
+ * deterministik (AI'sız) hesaplanır. {@code status = SAVED} kayıtlar başvuru istatistiklerine dahil edilmez.
  */
 package com.careerpilot.insights;

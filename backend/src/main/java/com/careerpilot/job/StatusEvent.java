@@ -34,6 +34,14 @@ public class StatusEvent extends BaseEntity {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "response_source", nullable = false, length = 25)
+    private ResponseSource responseSource = ResponseSource.USER_UPDATE;
+
+    /** Yalnızca INTERVIEW kayıtları için planlanan mülakat zamanı (event_at kayıt anıdır). */
+    @Column(name = "scheduled_at")
+    private Instant scheduledAt;
+
     public Application getApplication() {
         return application;
     }
@@ -64,5 +72,21 @@ public class StatusEvent extends BaseEntity {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public ResponseSource getResponseSource() {
+        return responseSource;
+    }
+
+    public void setResponseSource(ResponseSource responseSource) {
+        this.responseSource = responseSource;
+    }
+
+    public Instant getScheduledAt() {
+        return scheduledAt;
+    }
+
+    public void setScheduledAt(Instant scheduledAt) {
+        this.scheduledAt = scheduledAt;
     }
 }

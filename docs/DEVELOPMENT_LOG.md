@@ -281,3 +281,16 @@ Mevcut test kapsamı incelendi: bozuk JSON (5 özellikte de vardı), rate-limit/
 
 ### Onay bekleyen adımlar
 Commit/push/deployment yapılmadı, Sprint 4 başlatılmadı — kullanıcı onayı bekliyor.
+
+## Sprint 4 — Dashboard, Career Calendar, Application Insights (2026-12-09)
+
+- **Başlangıç incelemesi**: `firstResponseAt`/`interviewDates` semantiği hatalı bulundu (bkz. CHALLENGES #29). Planlanan mülakat zamanı ve geri dönüş kaynağı olmadan Dashboard/Calendar/Insights'ın gereksinimleri doğru karşılanamazdı → **V7 migration** (tek, eklemeli; önceki migration'lar değişmedi).
+- **4C Insights**: saf `InsightsCalculator` + `ApplicationFacts` (DB/AI'sız); durum geçmişinden funnel; yetersiz örnekte (<3) oran/ortalama `null`. Birim testleri (9) + entegrasyon testleri.
+- **4B Calendar**: query-time aggregation; otomatik 4 kaynak + manuel CRUD; `Clock` (Europe/Istanbul) bean'i; `FollowUpService` ve `ActiveRoadmapProvider` ortak kural kaynakları.
+- **4A Dashboard**: tek `GET /api/dashboard`, salt okunur; roadmap yüzdesi gerçek görev satırlarından; boş veride uydurma değer yok.
+- **Frontend**: Dashboard, Calendar (aylık ızgara, filtreler, seçili gün, yaklaşan, manuel etkinlik formu), Insights (Recharts + Sage & Sand token'ları, filtreler), durum değiştirme diyaloğu (kaynak + mülakat zamanı), `lib/istanbul.ts`.
+- **Testler**: backend 126 → **149** (+23), frontend 32 → **49** (+17); `npm run build` başarılı.
+- **Docker**: yalnızca backend+frontend imajları yeniden build edildi, 3/3 servis ayakta, V7 gerçek veritabanına uygulandı; satır sayıları öncesi/sonrası birebir aynı (yedek alındı).
+- **Tarayıcı doğrulaması**: gerçek veriye dokunmamak için geçici veritabanı + yerel backend (8081) + geçici vite (5174), tamamen kurgusal veri; masaüstü ve mobil (375px) kontrol edildi; hepsi sonrasında silindi.
+- **AI maliyeti**: 0 (hiçbir OpenRouter çağrısı yapılmadı; testler `OpenRouterClient`'a hiç dokunmaz).
+- Commit/push/deployment **yapılmadı**.

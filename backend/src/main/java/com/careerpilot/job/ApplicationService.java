@@ -4,6 +4,7 @@ import com.careerpilot.common.BadRequestException;
 import com.careerpilot.common.ResourceNotFoundException;
 import com.careerpilot.job.dto.ApplicationRequest;
 import com.careerpilot.job.dto.ApplicationResponse;
+import com.careerpilot.job.dto.InterviewScheduleRequest;
 import com.careerpilot.job.dto.StatusChangeRequest;
 import com.careerpilot.job.dto.StatusEventResponse;
 import com.careerpilot.network.Contact;
@@ -62,7 +63,7 @@ public class ApplicationService {
         applyEditableFields(application, request);
         application.setStatus(request.status());
         Application saved = applicationRepository.save(application);
-        recordStatusEvent(saved, request.status(), "Application created");
+        recordStatusEvent(saved, request.status(), "Application created", ResponseSource.USER_UPDATE, null);
         return toResponse(saved);
     }
 
@@ -82,9 +83,27 @@ public class ApplicationService {
     /** Durum değişikliği her zaman bu uç nokta üzerinden yapılır — geçmiş kaybolmaz. */
     @Transactional
     public ApplicationResponse changeStatus(Long id, StatusChangeRequest request) {
+        if (request.scheduledAt() != null && request.status() != ApplicationStatus.INTERVIEW) {
+            throw new BadRequestException("scheduledAt is only allowed for INTERVIEW status changes");
+        }
         Application application = findOrThrow(id);
         application.setStatus(request.status());
-        recordStatusEvent(application, request.status(), request.notes());
+        ResponseSource source = request.responseSource() != null ? request.responseSource() : ResponseSource.USER_UPDATE;
+        recordStatusEvent(application, request.status(), request.notes(), source, request.scheduledAt());
+        return toResponse(application);
+    }
+
+    /** Mevcut bir INTERVIEW kaydının planlanan zamanını günceller; takvim query-time okuduğu için otomatik yansır. */
+    @Transactional
+    public ApplicationResponse scheduleInterview(Long applicationId, Long eventId, InterviewScheduleRequest request) {
+        Application application = findOrThrow(applicationId);
+        StatusEvent event = statusEventRepository.findById(eventId)
+                .filter(e -> e.getApplication().getId().equals(applicationId))
+                .orElseThrow(() -> new ResourceNotFoundException("Status event not found: " + eventId));
+        if (event.getStatus() != ApplicationStatus.INTERVIEW) {
+            throw new BadRequestException("Only INTERVIEW status events can be scheduled");
+        }
+        event.setScheduledAt(request.scheduledAt());
         return toResponse(application);
     }
 
@@ -123,12 +142,19 @@ public class ApplicationService {
         application.setNotes(request.notes());
     }
 
-    private void recordStatusEvent(Application application, ApplicationStatus status, String notes) {
+    private void recordStatusEvent(
+            Application application,
+            ApplicationStatus status,
+            String notes,
+            ResponseSource responseSource,
+            Instant scheduledAt) {
         StatusEvent event = new StatusEvent();
         event.setApplication(application);
         event.setStatus(status);
         event.setEventAt(Instant.now());
         event.setNotes(notes);
+        event.setResponseSource(responseSource);
+        event.setScheduledAt(scheduledAt);
         statusEventRepository.save(event);
     }
 
