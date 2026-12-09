@@ -24,6 +24,8 @@ public record RoadmapExtractionResult(List<RawMonthlyPlanItem> months) {
     public record RawPracticalTaskItem(
             String description,
             String relatedSkillName,
-            String relatedProjectName) {
+            String relatedProjectName,
+            Integer weekInMonth,
+            String priority) {
     }
 }

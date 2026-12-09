@@ -51,6 +51,19 @@ public class Application extends BaseEntity {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    /** Şirketin belirttiği ret gerekçesi (yalnızca status = REJECTED iken anlamlı; yanıtsızlık ret sayılmaz). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rejection_reason", length = 30)
+    private RejectionReason rejectionReason;
+
+    @Column(name = "company_feedback", columnDefinition = "TEXT")
+    private String companyFeedback;
+
+    public RejectionReason getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(RejectionReason rejectionReason) { this.rejectionReason = rejectionReason; }
+    public String getCompanyFeedback() { return companyFeedback; }
+    public void setCompanyFeedback(String companyFeedback) { this.companyFeedback = companyFeedback; }
+
     public JobPosting getJobPosting() {
         return jobPosting;
     }

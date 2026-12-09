@@ -317,3 +317,19 @@ Sprint 4 sonrası planlanan yeni modül uç noktası yoktur; kalan işler `docs/
 - `POST /api/auth/login` `{email,password}` → 200 aynı yanıt; 401 `Incorrect email or password` (bilinmeyen e-posta ile yanlış parola aynı mesaj); 429 dakikada 10 deneme aşımı (`app.security.auth-attempts-per-minute`).
 - `GET /api/auth/me` → oturumdaki kullanıcı. JWT subject = kullanıcı id'si.
 - Tüm diğer uç noktalar yalnızca oturumdaki kullanıcının kayıtlarını görür; başkasının kaydı **404** döner (var olup olmadığı sızdırılmaz).
+
+## Sprint 6'da eklenen uç noktalar (hepsi JWT korumalı; başkasının kaydı 404)
+
+**Roadmap geçmişi/düzenleme (`/api/roadmaps`)** — `GET ?lifecycle=` · `GET /{id}` · `POST` (elle, AI yok) · `POST /generate?force=` · `POST /{id}/regenerate` (`confirmReplaceUntouched=true` zorunlu) · `PATCH /{id}` · `DELETE /{id}` · `POST /{id}/skills` · `DELETE /{id}/skills/{targetId}` · `POST /{id}/topics` · `PATCH|DELETE /topics/{id}` · `POST /{id}/tasks` · `PATCH|DELETE /tasks/{id}`. Eski `/api/roadmap` korunur.
+
+**İlan içe aktarma (`/api/jobs/import`)** — `POST /smart/extract` (1 AI çağrısı, önizleme) · `POST /smart/save` (`analyze` bayrağı) · `GET /sample?format=csv|json` · `POST /preview` · `POST /commit` (otomatik analiz yok).
+
+**Keşif (`/api/jobs/discovery`)** — `GET /status` · `GET /search?keyword&location&workMode` · `POST /save`.
+
+**Analiz** — `GET /api/analysis/history` · `POST /api/analysis/run-selected` (≤10 ilan).
+
+**Insights** — `GET /api/insights/skill-gap?role&seniority` · `POST /api/insights/skill-gap/learning-goal` · `GET /api/insights/rejections`. **Başvuru:** `PATCH /api/applications/{id}/feedback` (`rejectionReason`, `companyFeedback`; yalnızca REJECTED).
+
+**Raporlar (`/api/reports`)** — `POST ?force=` (yalnızca kullanıcı isteğiyle AI) · `GET` · `GET /{id}` · `DELETE /{id}`.
+
+Yeni hata eşlemeleri: `UpstreamUnavailableException` → 502; okunamayan istek gövdesi → 400.

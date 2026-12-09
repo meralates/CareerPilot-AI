@@ -53,6 +53,40 @@ public class JobPosting extends BaseEntity {
     @Column(name = "deadline")
     private LocalDate deadline;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "employment_type", length = 30)
+    private com.careerpilot.profile.EmploymentType employmentType;
+
+    @Column(name = "experience_requirements", columnDefinition = "TEXT")
+    private String experienceRequirements;
+
+    /** Teknoloji/yetkinlik adlarının JSON dizisi (önizleme/bağlam; puanlama değil). */
+    @Column(name = "technical_requirements", columnDefinition = "TEXT")
+    private String technicalRequirements;
+
+    @Column(name = "source", length = 100)
+    private String source;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "import_origin", nullable = false, length = 20)
+    private ImportOrigin importOrigin = ImportOrigin.MANUAL;
+
+    @Column(name = "external_id", length = 200)
+    private String externalId;
+
+    public com.careerpilot.profile.EmploymentType getEmploymentType() { return employmentType; }
+    public void setEmploymentType(com.careerpilot.profile.EmploymentType employmentType) { this.employmentType = employmentType; }
+    public String getExperienceRequirements() { return experienceRequirements; }
+    public void setExperienceRequirements(String experienceRequirements) { this.experienceRequirements = experienceRequirements; }
+    public String getTechnicalRequirements() { return technicalRequirements; }
+    public void setTechnicalRequirements(String technicalRequirements) { this.technicalRequirements = technicalRequirements; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+    public ImportOrigin getImportOrigin() { return importOrigin; }
+    public void setImportOrigin(ImportOrigin importOrigin) { this.importOrigin = importOrigin; }
+    public String getExternalId() { return externalId; }
+    public void setExternalId(String externalId) { this.externalId = externalId; }
+
     public String getCompany() {
         return company;
     }

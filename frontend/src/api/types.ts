@@ -203,9 +203,18 @@ export interface JobPosting {
   salary: number | null
   deadline: string | null
   createdAt: string
+  employmentType?: string | null
+  experienceRequirements?: string | null
+  technicalRequirements?: string[]
+  source?: string | null
+  importOrigin?: 'MANUAL' | 'SMART_IMPORT' | 'BULK_IMPORT' | 'DISCOVERY'
 }
 
 export interface JobPostingInput {
+  employmentType?: string | null
+  experienceRequirements?: string | null
+  technicalRequirements?: string[] | null
+  source?: string | null
   company: string
   position: string
   seniority?: string | null
@@ -262,6 +271,8 @@ export interface Application {
   firstResponseAt: string | null
   interviewDates: string[]
   statusHistory: StatusEvent[]
+  rejectionReason?: RejectionReason | null
+  companyFeedback?: string | null
 }
 
 export interface ApplicationInput {
@@ -601,11 +612,77 @@ export interface PracticalTask {
   relatedSkillName: string | null
   relatedProjectName: string | null
   dueDate: string | null
+  topicId: number | null
+  weekIndex: number | null
+  priority: TaskPriority
+  notes: string | null
+  origin: RoadmapOrigin
+  userModified: boolean
+  completedAt: string | null
+}
+
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH'
+export type RoadmapOrigin = 'AI' | 'MANUAL'
+export type RoadmapLifecycle = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED'
+
+export interface RoadmapTopic {
+  id: number
+  monthIndex: number
+  title: string
+  description: string | null
+  priority: TaskPriority
+  origin: RoadmapOrigin
+}
+
+export interface RoadmapSkillTarget {
+  id: number
+  skillId: number | null
+  skillName: string
+  currentLevel: number | null
+  desiredLevel: number | null
+}
+
+export interface RoadmapSummary {
+  id: number
+  title: string
+  targetRole: string
+  origin: RoadmapOrigin
+  lifecycle: RoadmapLifecycle
+  horizonMonths: number
+  startDate: string | null
+  createdAt: string
+  completedTaskCount: number
+  totalTaskCount: number
+  progressPercentage: number | null
+}
+
+export interface RoadmapParams {
+  title: string
+  targetRole: string
+  durationMonths: number
+  weeklyStudyHours?: number | null
+  startDate?: string | null
+  skills: { skillId?: number; skillName?: string; desiredLevel?: number | null }[]
+  personalObjectives?: string | null
+  jobPostingIds?: number[]
+}
+
+export interface TaskPatch {
+  title?: string
+  monthIndex?: number
+  weekIndex?: number
+  dueDate?: string
+  priority?: TaskPriority
+  notes?: string
+  topicId?: number
+  clearTopic?: boolean
+  status?: RoadmapTaskStatus
 }
 
 export interface MonthlyPlan {
   monthIndex: number
-  objective: string
+  topics: RoadmapTopic[]
+  objective: string | null
   prioritySkills: string[]
   technicalSubtopics: string[]
   suggestedPortfolioProjects: string[]
@@ -618,7 +695,14 @@ export interface MonthlyPlan {
 
 export interface Roadmap {
   id: number
+  title: string
   targetRole: string
+  origin: RoadmapOrigin
+  lifecycle: RoadmapLifecycle
+  weeklyStudyHours: number | null
+  startDate: string | null
+  personalObjectives: string | null
+  skillTargets: RoadmapSkillTarget[]
   horizonMonths: number
   status: AnalysisStatus
   modelUsed: string
@@ -763,4 +847,223 @@ export interface InsightsData {
   funnel: { stage: string; count: number; percentOfApplied: number | null }[]
   filterOptions: { targetRoles: string[] }
   minSampleSize: number
+}
+
+// --- Sprint 6: Smart / Bulk job import, discovery ---
+
+export interface SmartImportPreview {
+  company: string | null
+  position: string | null
+  location: string | null
+  workMode: WorkMode | null
+  employmentType: string | null
+  seniority: string | null
+  experienceRequirements: string | null
+  deadline: string | null
+  technicalRequirements: string[]
+  source: string | null
+  url: string | null
+  fullText: string
+  missingFields: string[]
+  warnings: string[]
+  duplicateJobId: number | null
+  cached: boolean
+  modelUsed: string
+}
+
+export interface BulkPreviewRow {
+  rowNumber: number
+  status: 'VALID' | 'INVALID' | 'DUPLICATE'
+  company: string | null
+  position: string | null
+  location: string | null
+  errors: string[]
+  duplicateOf: string | null
+}
+
+export interface BulkPreview {
+  totalRows: number
+  validCount: number
+  invalidCount: number
+  duplicateCount: number
+  rows: BulkPreviewRow[]
+}
+
+export interface BulkCommitResult {
+  totalRows: number
+  createdCount: number
+  skippedDuplicateCount: number
+  failedCount: number
+  created: { rowNumber: number; id: number; company: string; position: string }[]
+  skippedDuplicates: { rowNumber: number; company: string; position: string; reason: string }[]
+  failed: { rowNumber: number; errors: string[] }[]
+  analysisStarted: boolean
+}
+
+export interface DiscoveredJob {
+  externalId: string | null
+  company: string | null
+  title: string | null
+  location: string | null
+  remote: boolean | null
+  employmentType: string | null
+  url: string | null
+  description: string | null
+  tags: string[]
+  postedAt: string | null
+}
+
+export interface AnalysisHistoryEntry {
+  analysisId: number
+  jobPostingId: number
+  company: string
+  position: string
+  technicalScore: number | null
+  coverageRate: number | null
+  outdated: boolean
+  modelUsed: string
+  createdAt: string
+}
+
+export interface AnalyzeSelectedResult {
+  requested: number
+  succeeded: number
+  failed: number
+  results: { jobPostingId: number; success: boolean; error: string | null }[]
+}
+
+// --- Sprint 6: Market & skill gap, rejections, reports ---
+
+export interface SkillDemand {
+  name: string
+  occurrenceCount: number
+  frequencyPercent: number
+  mandatoryCount: number
+  preferredCount: number
+  unspecifiedCount: number
+  metCount: number
+  partialCount: number
+  missingCount: number
+  unverifiedCount: number
+  classification: 'MATCHED' | 'PARTIAL' | 'MISSING' | 'UNVERIFIED'
+  userLevel: number | null
+  skillId: number | null
+  inInventory: boolean
+  learningGoal: boolean
+  priorityScore: number
+}
+
+export interface GroupComparison {
+  label: string
+  jobCount: number
+  analyzedCount: number
+  averageTechnicalScore: number | null
+}
+
+export interface SkillGap {
+  coverage: {
+    totalJobs: number
+    analyzedJobs: number
+    notAnalyzedJobs: number
+    outdatedJobs: number
+    coverageRate: number | null
+    dataSource: string
+  }
+  skills: SkillDemand[]
+  priorities: SkillDemand[]
+  targetRole: {
+    targetRole: string | null
+    matchingJobs: number
+    analyzedMatchingJobs: number
+    averageTechnicalScore: number | null
+    note: string | null
+  }
+  byPosition: GroupComparison[]
+  bySeniority: GroupComparison[]
+  insufficientData: boolean
+  note: string | null
+  disclaimer: string
+}
+
+export type RejectionReason =
+  | 'INSUFFICIENT_EXPERIENCE'
+  | 'TECHNICAL_SKILL_GAP'
+  | 'LANGUAGE_REQUIREMENT'
+  | 'SALARY_MISMATCH'
+  | 'LOCATION_OR_WORK_MODEL'
+  | 'EDUCATION_REQUIREMENT'
+  | 'POSITION_CLOSED'
+  | 'OTHER'
+  | 'UNKNOWN'
+
+export interface PossibleMismatch {
+  name: string
+  category: string
+  count: number
+  mandatoryCount: number
+}
+
+export interface RejectionAnalysis {
+  submittedCount: number
+  rejectedCount: number
+  noResponseCount: number
+  reasonNotRecordedCount: number
+  statedReasons: { reason: RejectionReason; count: number }[]
+  companyFeedback: {
+    applicationId: number
+    jobPostingId: number
+    company: string
+    position: string
+    reason: RejectionReason | null
+    feedback: string
+  }[]
+  possibleMismatches: PossibleMismatch[]
+  rejectedWithAnalysisCount: number
+  recurringSkillGaps: PossibleMismatch[]
+  statedReasonsNote: string
+  inferredNote: string
+}
+
+export interface ReportItem {
+  title: string
+  detail: string | null
+  evidence: string | null
+}
+
+export interface CareerReport {
+  id: number
+  generatedAt: string
+  modelUsed: string
+  promptVersion: string
+  cached: boolean
+  report: {
+    currentCareerPosition: ReportItem | null
+    strengths: ReportItem[]
+    prioritySkillGaps: ReportItem[]
+    recurringMandatoryRequirements: ReportItem[]
+    suitableTargetRoles: ReportItem[]
+    applicationStrategy: ReportItem[]
+    learningPriorities: ReportItem[]
+    nextActions: ReportItem[]
+    dataLimitations: string[]
+  }
+  snapshot: {
+    skillCount: number
+    totalJobs: number
+    analyzedJobs: number
+    submittedApplications: number
+    rejectedApplications: number
+    interviewApplications: number
+    offerApplications: number
+    limitations: string[]
+  }
+  disclaimer: string
+}
+
+export interface CareerReportSummary {
+  id: number
+  generatedAt: string
+  modelUsed: string
+  analyzedJobs: number
+  submittedApplications: number
 }

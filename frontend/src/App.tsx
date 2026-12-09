@@ -5,6 +5,7 @@ import { AuthProvider } from '@/features/auth/AuthContext'
 import ProtectedRoute from '@/features/auth/ProtectedRoute'
 import CalendarPage from '@/pages/CalendarPage'
 import CareerDevelopmentPage from '@/pages/CareerDevelopmentPage'
+import CareerReportsPage from '@/pages/CareerReportsPage'
 import ContactDetailPage from '@/pages/ContactDetailPage'
 import DashboardPage from '@/pages/DashboardPage'
 import InsightsPage from '@/pages/InsightsPage'
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="development" element={<CareerDevelopmentPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="insights" element={<InsightsPage />} />
+              <Route path="reports" element={<CareerReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Routes>

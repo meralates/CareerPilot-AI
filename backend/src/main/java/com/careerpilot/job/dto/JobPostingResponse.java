@@ -1,6 +1,8 @@
 package com.careerpilot.job.dto;
 
+import com.careerpilot.job.ImportOrigin;
 import com.careerpilot.job.JobPosting;
+import com.careerpilot.job.TechnicalRequirementsCodec;
 import com.careerpilot.job.WorkMode;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,7 +19,12 @@ public record JobPostingResponse(
         String fullText,
         BigDecimal salary,
         LocalDate deadline,
-        Instant createdAt) {
+        Instant createdAt,
+        com.careerpilot.profile.EmploymentType employmentType,
+        String experienceRequirements,
+        java.util.List<String> technicalRequirements,
+        String source,
+        ImportOrigin importOrigin) {
 
     public static JobPostingResponse from(JobPosting jobPosting) {
         return new JobPostingResponse(
@@ -31,6 +38,11 @@ public record JobPostingResponse(
                 jobPosting.getFullText(),
                 jobPosting.getSalary(),
                 jobPosting.getDeadline(),
-                jobPosting.getCreatedAt());
+                jobPosting.getCreatedAt(),
+                jobPosting.getEmploymentType(),
+                jobPosting.getExperienceRequirements(),
+                TechnicalRequirementsCodec.read(jobPosting.getTechnicalRequirements()),
+                jobPosting.getSource(),
+                jobPosting.getImportOrigin());
     }
 }

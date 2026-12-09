@@ -169,3 +169,12 @@ Yalnızca **ekleme** yapar; hiçbir mevcut kayıt silinmez/yeniden oluşturulmaz
 - `user_profile.user_id` (NOT NULL, UNIQUE, FK → app_user ON DELETE CASCADE); `job_posting`, `contact`, `category`, `calendar_event` için `owner_id` (NOT NULL, FK ON DELETE CASCADE, indeksli). Diğer tablolar sahipliği bu köklerden (profil/ilan/kişi) devralır.
 - `category` adı artık kullanıcı başınadır: `uq_category_name` kaldırıldı, yerine `uq_category_owner_name (owner_id, lower(name))`. Varsayılan 5 kategori her yeni kullanıcıya `UserRegisteredEvent` ile açılır.
 - Geriye dönük doldurma: mevcut tüm kayıtlar legacy hesaba bağlandı; migration `APP_LEGACY_EMAIL` boşken ve veri varsa durur (sahipsiz veri bırakmaz).
+
+## V10 — Smart jobs, roadmap kontrolü, kariyer istihbaratı (Sprint 6, yalnızca ekleme)
+- `job_posting` + `employment_type`, `experience_requirements`, `technical_requirements` (JSON metin), `source`, `import_origin` (MANUAL|SMART_IMPORT|BULK_IMPORT|DISCOVERY), `external_id`.
+- `roadmap` + `title` (geriye dönük "Career roadmap: <rol>"), `origin` (AI|MANUAL), `lifecycle` (ACTIVE|COMPLETED|ARCHIVED), `weekly_study_hours`, `start_date`, `personal_objectives`.
+- Yeni `roadmap_skill_target` (roadmap_id ON DELETE CASCADE, skill_id ON DELETE SET NULL, skill_name, desired_level), `roadmap_topic` (roadmap_id CASCADE, month_index, title, priority, origin).
+- `roadmap_task` + `topic_id` (SET NULL), `week_index` 1–5, `priority`, `notes`, `origin`, `user_modified`, `completed_at`; `topic` VARCHAR(300).
+- `application` + `rejection_reason` (CHECK enum), `company_feedback`.
+- Yeni `career_report` (owner_id → app_user CASCADE, generated_at, model_used, prompt_version, cache_key, tokenlar, content, data_snapshot).
+Gerçek veri korundu: öncesi `pg_dump` yedeği, satır sayıları öncesi/sonrası aynı (app_user 1, skill 25, roadmap 3, roadmap_task 28, resume 1).

@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { LoadingState } from '@/components/ui/spinner'
 import { ChartCard, HorizontalBars, TimeSeriesChart } from '@/features/insights/Charts'
+import { MarketSkillGapTab } from '@/features/insights/MarketSkillGapTab'
+import { RejectionAnalysisTab } from '@/features/insights/RejectionAnalysisTab'
 import { ApiError } from '@/lib/apiClient'
 import { LineChart } from 'lucide-react'
 
@@ -42,7 +44,7 @@ function rateTile(label: string, metric: RateMetric) {
   )
 }
 
-export default function InsightsPage() {
+function ApplicationPerformanceTab() {
   const [filters, setFilters] = useState<InsightsFilters>({})
   const [data, setData] = useState<InsightsData | null>(null)
   const [roleOptions, setRoleOptions] = useState<string[]>([])
@@ -79,12 +81,9 @@ export default function InsightsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Application Insights</h1>
-        <p className="text-sm text-muted-foreground">
-          Calculated from your real applications. Saved jobs you have not applied to are not counted.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Calculated from your real applications. Saved jobs you have not applied to are not counted.
+      </p>
 
       <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-4 md:grid-cols-3 xl:grid-cols-6">
         <div>
@@ -241,6 +240,41 @@ export default function InsightsPage() {
           )}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+type InsightsTab = 'performance' | 'market' | 'rejections'
+const TABS: { value: InsightsTab; label: string }[] = [
+  { value: 'performance', label: 'Application Performance' },
+  { value: 'market', label: 'Market & Skill Gap' },
+  { value: 'rejections', label: 'Rejection & Career Analysis' },
+]
+
+export default function InsightsPage() {
+  const [tab, setTab] = useState<InsightsTab>('performance')
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-foreground">Insights</h1>
+        <p className="text-sm text-muted-foreground">Evidence from your own applications and analyzed job postings.</p>
+      </div>
+      <div role="tablist" className="flex flex-wrap gap-1 rounded-lg bg-secondary p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={tab === t.value}
+            onClick={() => setTab(t.value)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === t.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'performance' && <ApplicationPerformanceTab />}
+      {tab === 'market' && <MarketSkillGapTab />}
+      {tab === 'rejections' && <RejectionAnalysisTab />}
     </div>
   )
 }

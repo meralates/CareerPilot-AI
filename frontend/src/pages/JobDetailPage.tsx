@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
 import type { StatusChangeOptions } from '@/api/application'
+import { RejectionFeedbackEditor } from '@/features/job/RejectionFeedbackEditor'
 import { ApplicationFormDialog } from '@/features/job/ApplicationFormDialog'
 import { ScheduleInterviewDialog } from '@/features/job/ScheduleInterviewDialog'
 import { StatusChangeDialog } from '@/features/job/StatusChangeDialog'
@@ -206,6 +207,12 @@ export default function JobDetailPage() {
               </div>
 
               {application.notes && <p className="mt-2 text-sm text-foreground">{application.notes}</p>}
+              {application.status === 'REJECTED' && (
+                <RejectionFeedbackEditor
+                  application={application}
+                  onChanged={(updated) => setApplications((current) => current.map((a) => (a.id === updated.id ? updated : a)))}
+                />
+              )}
 
               {application.firstResponseAt && (
                 <p className="mt-2 text-xs text-muted-foreground">

@@ -86,3 +86,6 @@ Final kontroller: backend 126/126, frontend 32/32 test geçti; `git status`/`git
 
 ## Sprint 5 — Auth durumu
 Çok kullanıcılı kimlik doğrulama uygulandı (ADR-0006). Legacy hesap: V9 ile mevcut veriye bağlandı. Gerçek parola ile girişi yalnızca kullanıcı doğrulayabilir (parola bilinmiyor/okunmadı).
+
+## Sprint 6 — Smart Job Management & Career Intelligence (2026-12-09)
+Tamamlandı (bkz. `docs/sprint-reports/sprint-06.md`, ADR-0007). Yeni kural: yeni modül kodu (skill gap, ret analizi, rapor, Smart Import) `analysis` paketindedir; `insights` AI'sız kalır. Dış HTTP sağlayıcıları (Discovery) Jackson 2 `ObjectMapper` ile ayrıştırılır (CHALLENGES #38). Sprint 7 bekliyor; commit/push/deployment yapılmadı.

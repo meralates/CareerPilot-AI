@@ -19,7 +19,9 @@ public record ApplicationResponse(
         String notes,
         Instant firstResponseAt,
         List<Instant> interviewDates,
-        List<StatusEventResponse> statusHistory) {
+        List<StatusEventResponse> statusHistory,
+        com.careerpilot.job.RejectionReason rejectionReason,
+        String companyFeedback) {
 
     public static ApplicationResponse from(Application application, List<StatusEventResponse> statusHistory) {
         Instant firstResponseAt = statusHistory.stream()
@@ -43,6 +45,8 @@ public record ApplicationResponse(
                 application.getNotes(),
                 firstResponseAt,
                 interviewDates,
-                statusHistory);
+                statusHistory,
+                application.getRejectionReason(),
+                application.getCompanyFeedback());
     }
 }

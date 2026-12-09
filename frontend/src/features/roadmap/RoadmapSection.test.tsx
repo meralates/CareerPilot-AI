@@ -1,138 +1,155 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { roadmapApi } from '@/api/roadmap'
-import type { Roadmap } from '@/api/types'
-import { ApiError } from '@/lib/apiClient'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { roadmapsApi } from '@/api/roadmaps'
+import type { Roadmap, RoadmapSummary } from '@/api/types'
 import { RoadmapSection } from './RoadmapSection'
 
-vi.mock('@/api/roadmap', () => ({
-  roadmapApi: { getLatest: vi.fn(), generate: vi.fn(), updateTaskStatus: vi.fn() },
+vi.mock('@/api/roadmaps', () => ({
+  roadmapsApi: {
+    list: vi.fn(),
+    get: vi.fn(),
+    createManual: vi.fn(),
+    generate: vi.fn(),
+    regenerate: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    addTask: vi.fn(),
+    addTopic: vi.fn(),
+    deleteTopic: vi.fn(),
+    updateTask: vi.fn(),
+    deleteTask: vi.fn(),
+  },
 }))
+vi.mock('@/api/skill', () => ({ skillApi: { list: vi.fn().mockResolvedValue([]) } }))
+vi.mock('@/api/bulkJobAnalysis', () => ({ bulkJobAnalysisApi: { candidates: vi.fn().mockResolvedValue([]) } }))
 
-vi.mock('@/api/bulkJobAnalysis', () => ({
-  bulkJobAnalysisApi: { candidates: vi.fn().mockResolvedValue([]) },
-}))
-
-function renderSection() {
-  return render(<RoadmapSection />)
-}
-
-const baseRoadmap: Roadmap = {
+const summary: RoadmapSummary = {
   id: 1,
+  title: 'Backend plan',
   targetRole: 'Senior Backend Engineer',
-  horizonMonths: 6,
-  status: 'SUCCESS',
-  modelUsed: 'test-model',
-  promptVersion: 'v1',
-  outdated: false,
-  errorMessage: null,
-  inputTokens: 800,
-  outputTokens: 600,
+  origin: 'MANUAL',
+  lifecycle: 'ACTIVE',
+  horizonMonths: 2,
+  startDate: null,
   createdAt: new Date().toISOString(),
-  sourceJobPostingIds: [],
-  disclaimer: 'Completing it does not count as professional work experience.',
   completedTaskCount: 1,
   totalTaskCount: 2,
   progressPercentage: 50,
+}
+
+const task = (id: number, description: string, status: 'DONE' | 'PENDING') => ({
+  id,
+  monthIndex: 1,
+  description,
+  status,
+  relatedSkillName: null,
+  relatedProjectName: null,
+  dueDate: null,
+  topicId: null,
+  weekIndex: 1,
+  priority: 'MEDIUM' as const,
+  notes: null,
+  origin: 'MANUAL' as const,
+  userModified: false,
+  completedAt: null,
+})
+
+const roadmap: Roadmap = {
+  ...summary,
+  weeklyStudyHours: 6,
+  personalObjectives: null,
+  skillTargets: [],
+  status: 'SUCCESS',
+  modelUsed: 'manual',
+  promptVersion: 'manual',
+  outdated: false,
+  errorMessage: null,
+  inputTokens: null,
+  outputTokens: null,
+  sourceJobPostingIds: [],
+  disclaimer: 'Completing it does not count as professional work experience.',
   months: [
     {
       monthIndex: 1,
-      objective: 'Strengthen Kubernetes fundamentals',
-      prioritySkills: ['Kubernetes'],
-      technicalSubtopics: ['Deployments'],
-      suggestedPortfolioProjects: ['A small microservice'],
-      completionCriteria: ['Can explain rollouts'],
-      skillGapRationale: 'Profile shows a beginner level',
+      topics: [],
+      objective: null,
+      prioritySkills: [],
+      technicalSubtopics: [],
+      suggestedPortfolioProjects: [],
+      completionCriteria: [],
+      skillGapRationale: '',
+      tasks: [task(10, 'Read the Kubernetes docs', 'DONE'), task(11, 'Deploy a sample app', 'PENDING')],
       completedTaskCount: 1,
       totalTaskCount: 2,
-      tasks: [
-        {
-          id: 10,
-          monthIndex: 1,
-          description: 'Deploy a sample app',
-          status: 'DONE',
-          relatedSkillName: 'Kubernetes',
-          relatedProjectName: null,
-          dueDate: null,
-        },
-        {
-          id: 11,
-          monthIndex: 1,
-          description: 'Read the autoscaling docs',
-          status: 'PENDING',
-          relatedSkillName: null,
-          relatedProjectName: null,
-          dueDate: null,
-        },
-      ],
     },
   ],
 }
 
 describe('RoadmapSection', () => {
-  it('shows an empty state with a Generate action when there is no roadmap yet', async () => {
-    vi.mocked(roadmapApi.getLatest).mockRejectedValue(new ApiError(404, 'No roadmap generated yet'))
-
-    renderSection()
-
-    expect(await screen.findByText('No career roadmap yet')).toBeInTheDocument()
-    expect(screen.getByText('Generate Career Roadmap')).toBeInTheDocument()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(roadmapsApi.list).mockResolvedValue([summary])
+    vi.mocked(roadmapsApi.get).mockResolvedValue(roadmap)
   })
 
-  it('renders months, tasks, and overall progress once a roadmap exists', async () => {
-    vi.mocked(roadmapApi.getLatest).mockResolvedValue(baseRoadmap)
-
-    renderSection()
-
-    expect(await screen.findByText(/Strengthen Kubernetes fundamentals/)).toBeInTheDocument()
-    expect(screen.getByText('Deploy a sample app')).toBeInTheDocument()
-    expect(screen.getByText('Read the autoscaling docs')).toBeInTheDocument()
+  it('lists roadmaps in history with progress and opens one', async () => {
+    render(<RoadmapSection />)
+    expect(await screen.findByText('Backend plan')).toBeInTheDocument()
     expect(screen.getByText('1/2 tasks')).toBeInTheDocument()
-    expect(screen.getByText(baseRoadmap.disclaimer)).toBeInTheDocument()
-    expect(screen.getByText('Re-generate')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Backend plan'))
+    expect(await screen.findByText('Read the Kubernetes docs')).toBeInTheDocument()
   })
 
-  it('toggles a task status and refreshes the roadmap with the updated progress', async () => {
-    vi.mocked(roadmapApi.getLatest).mockResolvedValue(baseRoadmap)
-    vi.mocked(roadmapApi.updateTaskStatus).mockResolvedValue({
-      ...baseRoadmap,
-      completedTaskCount: 2,
-      progressPercentage: 100,
-      months: [
-        {
-          ...baseRoadmap.months[0],
-          completedTaskCount: 2,
-          tasks: baseRoadmap.months[0].tasks.map((t) => ({ ...t, status: 'DONE' })),
-        },
-      ],
-    })
-
-    renderSection()
-    await screen.findByText('Read the autoscaling docs')
-
-    fireEvent.click(screen.getAllByRole('checkbox')[1])
-
-    expect(roadmapApi.updateTaskStatus).toHaveBeenCalledWith(11, 'DONE')
-    expect(await screen.findByText('2/2 tasks')).toBeInTheDocument()
+  it('switches lifecycle tabs', async () => {
+    render(<RoadmapSection />)
+    await screen.findByText('Backend plan')
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed' }))
+    await waitFor(() => expect(roadmapsApi.list).toHaveBeenCalledWith('COMPLETED'))
   })
 
-  it('shows an outdated warning banner when the stored roadmap is stale', async () => {
-    vi.mocked(roadmapApi.getLatest).mockResolvedValue({ ...baseRoadmap, outdated: true })
-
-    renderSection()
-
-    expect(await screen.findByText(/This roadmap is outdated/)).toBeInTheDocument()
+  it('creates a manual roadmap without AI and opens it', async () => {
+    vi.mocked(roadmapsApi.createManual).mockResolvedValue(roadmap)
+    render(<RoadmapSection />)
+    fireEvent.click(await screen.findByRole('button', { name: /New roadmap/ }))
+    fireEvent.change(screen.getByLabelText('Roadmap title'), { target: { value: 'Backend plan' } })
+    fireEvent.change(screen.getByLabelText('Target role'), { target: { value: 'Senior Backend Engineer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create Manually' }))
+    expect(await screen.findByText('Deploy a sample app')).toBeInTheDocument()
+    expect(roadmapsApi.createManual).toHaveBeenCalledWith(expect.objectContaining({ title: 'Backend plan', durationMonths: 3 }))
+    expect(roadmapsApi.generate).not.toHaveBeenCalled()
   })
 
-  it('shows a friendly message when the AI is not configured', async () => {
-    vi.mocked(roadmapApi.getLatest).mockRejectedValue(new ApiError(503, 'AI service is not configured'))
+  it('requires title and role before submitting', async () => {
+    render(<RoadmapSection />)
+    fireEvent.click(await screen.findByRole('button', { name: /New roadmap/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Generate with AI' }))
+    expect(await screen.findByText('Title and target role are required.')).toBeInTheDocument()
+    expect(roadmapsApi.generate).not.toHaveBeenCalled()
+  })
 
-    renderSection()
+  it('toggles and deletes tasks through the edit API', async () => {
+    vi.mocked(roadmapsApi.updateTask).mockResolvedValue(roadmap)
+    vi.mocked(roadmapsApi.deleteTask).mockResolvedValue(roadmap)
+    render(<RoadmapSection />)
+    fireEvent.click(await screen.findByText('Backend plan'))
+    fireEvent.click(await screen.findByLabelText('Complete Deploy a sample app'))
+    await waitFor(() => expect(roadmapsApi.updateTask).toHaveBeenCalledWith(11, { status: 'DONE' }))
+    fireEvent.click(screen.getByLabelText('Delete Deploy a sample app'))
+    await waitFor(() => expect(roadmapsApi.deleteTask).toHaveBeenCalledWith(11))
+  })
 
-    expect(
-      await screen.findByText(
-        'AI is not configured yet. Set OPENROUTER_API_KEY and OPENROUTER_MODEL on the backend to enable this feature.',
-      ),
-    ).toBeInTheDocument()
+  it('adds a task to a month', async () => {
+    vi.mocked(roadmapsApi.addTask).mockResolvedValue(roadmap)
+    render(<RoadmapSection />)
+    fireEvent.click(await screen.findByText('Backend plan'))
+    fireEvent.change(await screen.findByLabelText('New task for month 1'), { target: { value: 'Write notes' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    await waitFor(() => expect(roadmapsApi.addTask).toHaveBeenCalledWith(1, { title: 'Write notes', monthIndex: 1 }))
+  })
+
+  it('shows the empty state when there is no roadmap', async () => {
+    vi.mocked(roadmapsApi.list).mockResolvedValue([])
+    render(<RoadmapSection />)
+    expect(await screen.findByText('No active roadmap')).toBeInTheDocument()
   })
 })

@@ -117,3 +117,6 @@ Yerel geliştirme için backend'i Docker dışında JDK 21 ile çalıştırma ko
 
 ## Kimlik ve sahiplik (ADR-0006)
 `security` modülü `AppUser`, `AuthController`, `JwtAuthenticationFilter` ve `SecurityCurrentUser`'ı barındırır; diğer modüller yalnızca `common.CurrentUser` arayüzüne bağlıdır (bağımlılık yönü korunur). Kök kayıtlar `owner_id`/`user_id` taşır; alt kayıtlar sahipliği ebeveynden alır ve servisler her sorguda sahiplik filtresi uygular.
+
+## Sprint 6 eklemeleri
+`roadmap`: `RoadmapService` (üretim/yeniden üretim), `RoadmapManagementService` (CRUD/geçmiş), `RoadmapMapper`; `job`: `imports` (toplu içe aktarma) ve `discovery` (sağlayıcı arayüzü + Arbeitnow); `analysis`: `SmartJobImportService`, `MarketSkillGapService`, `RejectionAnalysisService`, `CareerReportService`, `AnalysisHistoryService`. Bağımlılık yönü değişmedi (insights AI'sız/salt okunur). Frontend: `features/roadmap`, `features/job/imports`, `features/insights/{MarketSkillGapTab,RejectionAnalysisTab}`, `pages/CareerReportsPage`.

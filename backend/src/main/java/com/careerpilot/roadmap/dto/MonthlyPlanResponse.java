@@ -11,11 +11,13 @@ public record MonthlyPlanResponse(
         List<String> suggestedPortfolioProjects,
         List<String> completionCriteria,
         String skillGapRationale,
+        List<TopicResponse> topics,
         List<PracticalTaskResponse> tasks,
         int completedTaskCount,
         int totalTaskCount) {
 
-    public static MonthlyPlanResponse from(MonthContentResponse content, List<PracticalTaskResponse> tasks) {
+    public static MonthlyPlanResponse from(
+            MonthContentResponse content, List<TopicResponse> topics, List<PracticalTaskResponse> tasks) {
         long completed = tasks.stream().filter(t -> t.status() == RoadmapTaskStatus.DONE).count();
         return new MonthlyPlanResponse(
                 content.monthIndex(),
@@ -25,6 +27,7 @@ public record MonthlyPlanResponse(
                 content.suggestedPortfolioProjects(),
                 content.completionCriteria(),
                 content.skillGapRationale(),
+                topics,
                 tasks,
                 (int) completed,
                 tasks.size());

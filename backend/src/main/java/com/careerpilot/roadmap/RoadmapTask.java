@@ -24,7 +24,7 @@ public class RoadmapTask extends BaseEntity {
     @Column(name = "month_index", nullable = false)
     private int monthIndex;
 
-    @Column(name = "topic", nullable = false, length = 200)
+    @Column(name = "topic", nullable = false, length = 300)
     private String topic;
 
     @Enumerated(EnumType.STRING)
@@ -42,6 +42,47 @@ public class RoadmapTask extends BaseEntity {
     /** Career Calendar'ın "öğrenme hedefleri" olarak otomatik gösterdiği tarih (varsa). */
     @Column(name = "due_date")
     private LocalDate dueDate;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "topic_id")
+    private RoadmapTopic topicGroup;
+
+    /** Ay içindeki hafta (1-5); null = haftaya atanmamış. */
+    @Column(name = "week_index")
+    private Integer weekIndex;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "priority", nullable = false, length = 10)
+    private TaskPriority priority = TaskPriority.MEDIUM;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origin", nullable = false, length = 10)
+    private RoadmapOrigin origin = RoadmapOrigin.AI;
+
+    /** Kullanıcı düzenledi/taşıdı: AI yeniden üretimi bu görevi asla ezmez. */
+    @Column(name = "user_modified", nullable = false)
+    private boolean userModified;
+
+    @Column(name = "completed_at")
+    private java.time.Instant completedAt;
+
+    public RoadmapTopic getTopicGroup() { return topicGroup; }
+    public void setTopicGroup(RoadmapTopic topicGroup) { this.topicGroup = topicGroup; }
+    public Integer getWeekIndex() { return weekIndex; }
+    public void setWeekIndex(Integer weekIndex) { this.weekIndex = weekIndex; }
+    public TaskPriority getPriority() { return priority; }
+    public void setPriority(TaskPriority priority) { this.priority = priority; }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
+    public RoadmapOrigin getOrigin() { return origin; }
+    public void setOrigin(RoadmapOrigin origin) { this.origin = origin; }
+    public boolean isUserModified() { return userModified; }
+    public void setUserModified(boolean userModified) { this.userModified = userModified; }
+    public java.time.Instant getCompletedAt() { return completedAt; }
+    public void setCompletedAt(java.time.Instant completedAt) { this.completedAt = completedAt; }
 
     public Roadmap getRoadmap() {
         return roadmap;

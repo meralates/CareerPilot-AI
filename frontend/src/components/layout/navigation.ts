@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import {
   CalendarDays,
+  FileText,
   Gauge,
   LineChart,
   Network,
@@ -23,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Network Hub', to: '/network', icon: Network },
   { label: 'Career Development', to: '/development', icon: Sparkles },
   { label: 'Career Calendar', to: '/calendar', icon: CalendarDays },
-  { label: 'Application Insights', to: '/insights', icon: LineChart },
+  { label: 'Insights', to: '/insights', icon: LineChart },
+  { label: 'Career Reports', to: '/reports', icon: FileText },
   { label: 'Settings', to: '/settings', icon: Settings },
 ]

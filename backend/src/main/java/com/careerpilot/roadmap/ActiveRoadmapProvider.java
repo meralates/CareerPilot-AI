@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Aktif roadmap" = kullanıcının en son başarılı üretilen roadmap'i. Salt okunurdur: profil yoksa
+ * "Aktif roadmap" = kullanıcının yaşam döngüsü ACTIVE olan en son roadmap'i (Sprint 6: geçmiş/tamamlanan planlar hariç). Salt okunurdur: profil yoksa
  * oluşturmaz (Sprint 3D'deki readOnly içinde yazma hatasını tekrarlamamak için
  * {@code ProfileService.getOrCreateProfile()} burada KULLANILMAZ).
  */
@@ -30,7 +30,7 @@ public class ActiveRoadmapProvider {
     public Optional<Roadmap> find() {
         return userProfileRepository.findByUserId(currentUser.id())
                 .map(UserProfile::getId)
-                .flatMap(id -> roadmapRepository.findFirstByUserProfileIdAndStatusOrderByCreatedAtDesc(
-                        id, AnalysisStatus.SUCCESS));
+                .flatMap(id -> roadmapRepository.findFirstByUserProfileIdAndStatusAndLifecycleOrderByCreatedAtDesc(
+                        id, AnalysisStatus.SUCCESS, RoadmapLifecycle.ACTIVE));
     }
 }

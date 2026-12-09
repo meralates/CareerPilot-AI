@@ -75,3 +75,18 @@ export async function apiFetchBlob(path: string, init: RequestInit = {}): Promis
 
   return response.blob()
 }
+
+/** Yetkilendirmeli düz metin indirme (ör. örnek içe aktarma dosyası): sonucu tarayıcı dosyası olarak kaydeder. */
+export async function downloadAuthenticated(path: string, filename: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers: buildHeaders(undefined) })
+  if (!response.ok) {
+    await handleErrorResponse(response)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

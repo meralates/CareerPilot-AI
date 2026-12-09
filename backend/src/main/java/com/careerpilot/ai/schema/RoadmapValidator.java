@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class RoadmapValidator {
 
-    private static final int HORIZON_MONTHS = 6;
+    private static final int HORIZON_MONTHS = 6; // varsayılan (v1 uyumluluğu)
     private static final int MAX_ITEMS_PER_LIST = 12;
 
     private final ObjectMapper objectMapper;
@@ -31,6 +31,11 @@ public class RoadmapValidator {
     }
 
     public RoadmapExtractionResult parseAndValidate(String rawJson) {
+        return parseAndValidate(rawJson, HORIZON_MONTHS);
+    }
+
+    /** {@code horizonMonths}: kullanıcının seçtiği plan süresi; bu aralık dışındaki aylar elenir. */
+    public RoadmapExtractionResult parseAndValidate(String rawJson, int horizonMonths) {
         RoadmapExtractionResult parsed;
         try {
             parsed = objectMapper.readValue(rawJson, RoadmapExtractionResult.class);
@@ -52,7 +57,7 @@ public class RoadmapValidator {
                 continue;
             }
             int index = month.monthIndex();
-            if (index < 1 || index > HORIZON_MONTHS || byMonthIndex.containsKey(index)) {
+            if (index < 1 || index > horizonMonths || byMonthIndex.containsKey(index)) {
                 continue;
             }
             byMonthIndex.put(index, cleanMonth(month));

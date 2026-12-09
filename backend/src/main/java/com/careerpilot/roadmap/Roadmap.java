@@ -66,13 +66,46 @@ public class Roadmap extends BaseEntity {
     @Column(name = "output_tokens")
     private Integer outputTokens;
 
-    /** SUCCESS iken ay bazlı betimsel içeriğin (practical tasks hariç) JSON serisi; FAILED iken null. */
+    /** SUCCESS iken (AI) ay bazlı betimsel içeriğin; manuel roadmap'te null (practical tasks hariç) JSON serisi; FAILED iken null. */
     @Column(name = "content", columnDefinition = "TEXT")
     private String content;
 
     /** Üretimde (varsa) kullanılan Bulk Job Analysis ilan kimlikleri, virgülle ayrılmış. */
     @Column(name = "source_job_posting_ids", columnDefinition = "TEXT")
     private String sourceJobPostingIds;
+
+    @Column(name = "title", nullable = false, length = 200)
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origin", nullable = false, length = 10)
+    private RoadmapOrigin origin = RoadmapOrigin.AI;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lifecycle", nullable = false, length = 12)
+    private RoadmapLifecycle lifecycle = RoadmapLifecycle.ACTIVE;
+
+    @Column(name = "weekly_study_hours")
+    private Integer weeklyStudyHours;
+
+    @Column(name = "start_date")
+    private java.time.LocalDate startDate;
+
+    @Column(name = "personal_objectives", columnDefinition = "TEXT")
+    private String personalObjectives;
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+    public RoadmapOrigin getOrigin() { return origin; }
+    public void setOrigin(RoadmapOrigin origin) { this.origin = origin; }
+    public RoadmapLifecycle getLifecycle() { return lifecycle; }
+    public void setLifecycle(RoadmapLifecycle lifecycle) { this.lifecycle = lifecycle; }
+    public Integer getWeeklyStudyHours() { return weeklyStudyHours; }
+    public void setWeeklyStudyHours(Integer weeklyStudyHours) { this.weeklyStudyHours = weeklyStudyHours; }
+    public java.time.LocalDate getStartDate() { return startDate; }
+    public void setStartDate(java.time.LocalDate startDate) { this.startDate = startDate; }
+    public String getPersonalObjectives() { return personalObjectives; }
+    public void setPersonalObjectives(String personalObjectives) { this.personalObjectives = personalObjectives; }
 
     public UserProfile getUserProfile() {
         return userProfile;

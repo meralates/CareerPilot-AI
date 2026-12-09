@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Sprint 3D uyumlu uç noktalar (en son roadmap, varsayılan 6 aylık AI üretimi). Yeni akış: {@code /api/roadmaps}. */
 @RestController
 @RequestMapping("/api/roadmap")
 public class RoadmapController {
@@ -28,7 +29,7 @@ public class RoadmapController {
             @RequestBody(required = false) RoadmapGenerateRequest request,
             @RequestParam(defaultValue = "false") boolean force) {
         var ids = request == null ? java.util.List.<Long>of() : request.jobPostingIdsOrEmpty();
-        return roadmapService.generate(ids, force);
+        return roadmapService.generateDefault(ids, force);
     }
 
     @GetMapping

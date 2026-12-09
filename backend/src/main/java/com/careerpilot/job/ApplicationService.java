@@ -100,6 +100,22 @@ public class ApplicationService {
         return toResponse(application);
     }
 
+    /**
+     * Şirketin belirttiği ret gerekçesi ve geri bildirimi (isteğe bağlı). Gerekçe yalnızca REJECTED durumundaki
+     * başvurulara yazılabilir; sistem hiçbir zaman kendi başına gerekçe atamaz.
+     */
+    @Transactional
+    public ApplicationResponse updateFeedback(Long id, com.careerpilot.job.dto.ApplicationFeedbackRequest request) {
+        Application application = findOrThrow(id);
+        if (request.rejectionReason() != null && application.getStatus() != ApplicationStatus.REJECTED) {
+            throw new BadRequestException("A rejection reason can only be recorded for REJECTED applications");
+        }
+        application.setRejectionReason(request.rejectionReason());
+        application.setCompanyFeedback(request.companyFeedback() == null || request.companyFeedback().isBlank()
+                ? null : request.companyFeedback().trim());
+        return toResponse(application);
+    }
+
     /** Mevcut bir INTERVIEW kaydının planlanan zamanını günceller; takvim query-time okuduğu için otomatik yansır. */
     @Transactional
     public ApplicationResponse scheduleInterview(Long applicationId, Long eventId, InterviewScheduleRequest request) {

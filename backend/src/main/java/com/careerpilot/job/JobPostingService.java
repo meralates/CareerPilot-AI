@@ -39,8 +39,16 @@ public class JobPostingService {
 
     @Transactional
     public JobPostingResponse create(JobPostingRequest request) {
+        return create(request, ImportOrigin.MANUAL, null);
+    }
+
+    /** İçe aktarma/keşif kaynaklı kayıtlar için; kaydedilen ilan asla otomatik "başvuru" sayılmaz. */
+    @Transactional
+    public JobPostingResponse create(JobPostingRequest request, ImportOrigin origin, String externalId) {
         JobPosting jobPosting = new JobPosting();
         jobPosting.setOwnerId(currentUser.id());
+        jobPosting.setImportOrigin(origin);
+        jobPosting.setExternalId(externalId);
         apply(jobPosting, request);
         return JobPostingResponse.from(jobPostingRepository.save(jobPosting));
     }
@@ -67,6 +75,10 @@ public class JobPostingService {
         jobPosting.setFullText(request.fullText());
         jobPosting.setSalary(request.salary());
         jobPosting.setDeadline(request.deadline());
+        jobPosting.setEmploymentType(request.employmentType());
+        jobPosting.setExperienceRequirements(blankToNull(request.experienceRequirements()));
+        jobPosting.setTechnicalRequirements(TechnicalRequirementsCodec.write(request.technicalRequirements()));
+        jobPosting.setSource(blankToNull(request.source()));
     }
 
     private String blankToNull(String value) {

@@ -12,6 +12,19 @@ import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/apiClient'
 import { BulkJobAnalysisSection } from '@/features/job/BulkJobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
+import { AnalysisHistoryPanel } from '@/features/job/imports/AnalysisHistoryPanel'
+import { BulkImportPanel } from '@/features/job/imports/BulkImportPanel'
+import { DiscoveryPanel } from '@/features/job/imports/DiscoveryPanel'
+import { SmartImportPanel } from '@/features/job/imports/SmartImportPanel'
+
+type JobTab = 'jobs' | 'smart' | 'bulk' | 'discover' | 'analysis'
+const JOB_TABS: { value: JobTab; label: string; hint: string }[] = [
+  { value: 'jobs', label: 'Saved Jobs', hint: 'Postings you saved. A saved job is not an application — open one to start tracking an application.' },
+  { value: 'smart', label: 'Smart Import', hint: 'Paste a posting and let AI fill the form for your review.' },
+  { value: 'bulk', label: 'Bulk Import', hint: 'Upload JSON or CSV to save many postings at once. No analysis runs automatically.' },
+  { value: 'discover', label: 'Discover', hint: 'Search a public job feed and save results to My Jobs.' },
+  { value: 'analysis', label: 'Analysis', hint: 'Bulk Analysis compares many postings you choose; history lists every saved analysis.' },
+]
 
 export default function JobManagementPage() {
   const navigate = useNavigate()
@@ -22,6 +35,7 @@ export default function JobManagementPage() {
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<JobPosting | null>(null)
+  const [tab, setTab] = useState<JobTab>('jobs')
 
   function reload() {
     setIsLoading(true)
@@ -61,7 +75,7 @@ export default function JobManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Job Management</h1>
-          <p className="text-sm text-muted-foreground">Track job postings and the applications linked to them.</p>
+          <p className="text-sm text-muted-foreground">Save, import and analyze job postings. Applications are tracked separately on each job.</p>
         </div>
         <Button onClick={() => setDialogOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -69,6 +83,23 @@ export default function JobManagementPage() {
         </Button>
       </div>
 
+      <div role="tablist" className="flex flex-wrap gap-1 rounded-lg bg-secondary p-1">
+        {JOB_TABS.map((t) => (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={tab === t.value}
+            onClick={() => setTab(t.value)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === t.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">{JOB_TABS.find((t) => t.value === tab)?.hint}</p>
+
+      {tab === 'jobs' && (
+        <div className="space-y-6">
       <Input
         placeholder="Search by company or position…"
         value={search}
@@ -127,7 +158,17 @@ export default function JobManagementPage() {
         </div>
       )}
 
-      <BulkJobAnalysisSection />
+        </div>
+      )}
+      {tab === 'smart' && <SmartImportPanel onSaved={reload} />}
+      {tab === 'bulk' && <BulkImportPanel onImported={reload} />}
+      {tab === 'discover' && <DiscoveryPanel onSaved={reload} />}
+      {tab === 'analysis' && (
+        <div className="space-y-8">
+          <BulkJobAnalysisSection />
+          <AnalysisHistoryPanel />
+        </div>
+      )}
 
       <JobFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={handleCreate} />
 

@@ -147,6 +147,7 @@ class DashboardAndInsightsModuleTest {
 
         Roadmap roadmap = new Roadmap();
         roadmap.setUserProfile(profile);
+        roadmap.setTitle("Staff roadmap");
         roadmap.setTargetRole("Staff Engineer");
         roadmap.setHorizonMonths(6);
         roadmap.setGeneratedAt(Instant.now());

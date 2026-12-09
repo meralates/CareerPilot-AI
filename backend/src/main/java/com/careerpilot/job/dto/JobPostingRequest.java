@@ -15,5 +15,15 @@ public record JobPostingRequest(
         @Size(max = 500) String url,
         @NotBlank String fullText,
         BigDecimal salary,
-        LocalDate deadline) {
+        LocalDate deadline,
+        com.careerpilot.profile.EmploymentType employmentType,
+        String experienceRequirements,
+        @jakarta.validation.constraints.Size(max = 60) java.util.List<@Size(max = 100) String> technicalRequirements,
+        @Size(max = 100) String source) {
+
+    /** Sprint 5 uyumlu kısa kurucu: yeni alanlar boş. */
+    public JobPostingRequest(String company, String position, String seniority, String location, WorkMode workMode,
+            String url, String fullText, BigDecimal salary, LocalDate deadline) {
+        this(company, position, seniority, location, workMode, url, fullText, salary, deadline, null, null, null, null);
+    }
 }

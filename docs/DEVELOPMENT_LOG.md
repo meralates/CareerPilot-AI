@@ -301,3 +301,6 @@ Ayrıntı: `docs/sprint-reports/sprint-05.md`. Özet: kritik hata düzeltmeleri 
 
 ## 2026-12-09 — Sprint 5: çok kullanıcılı auth (ADR-0006) uygulandı
 V9 migration, `app_user`, JWT subject=id, `common.CurrentUser`, tüm repository/servislerde sahiplik filtresi, `userId` AI cache anahtarlarında, frontend Sign in/Sign up/Logout. Backend 168 test, frontend 66 test geçti. V9 önce gerçek verinin klonunda denendi, sonra gerçek DB'ye uygulandı; içerik özetleri öncesi/sonrası birebir aynı.
+
+## 2026-12-09 — Sprint 6: Smart Job Management & Career Intelligence
+V10 migration, kontrollü/düzenlenebilir roadmap + geçmiş, Smart/Bulk Import, Arbeitnow Discovery (LinkedIn desteklenmiyor), Market & Skill Gap, ret analizi (belirtilen/çıkarılan ayrı), kullanıcı isteğiyle kariyer raporları. Ayrıntı: `docs/sprint-reports/sprint-06.md`, ADR-0007. Backend 200/200 (1 eski test düzeltildi), frontend 74/74, build temiz, V10 gerçek DB'de, veri korundu. Commit/push yapılmadı.

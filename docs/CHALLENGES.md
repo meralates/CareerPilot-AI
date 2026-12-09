@@ -222,3 +222,9 @@ Zaman aşımına uğrayan komutlar arkada ~60 vitest/jsdom süreci bıraktı ve 
 
 ## #37 — plpgsql değişken adı çakışması
 V9'daki `full_name` değişkeni `user_profile.full_name` sütunuyla "ambiguous" hatası verdi; değişken `owner_name` yapıldı. Hata test veritabanında yakalandı (Postgres DDL transaction'ı geri aldı), gerçek DB'ye ulaşmadı.
+
+## #38 — Jackson 2/3 uyumsuzluğu dış API sağlayıcısında (Sprint 6)
+Boot 4'te `RestClient.body(JsonNode.class)` Jackson 3 türlerini bekler; sınıf `com.fasterxml` (Jackson 2) `JsonNode` kullandığı için canlıda her çağrı 502 verdi. Sağlayıcıyı taklit eden testler bunu yakalayamadı; gerçek konteynerden canlı arama yakaladı. Çözüm: gövde `String` okunup Jackson 2 `ObjectMapper` ile ayrıştırıldı; yerel sahte HTTP sunucusuyla `ArbeitnowProviderTest`. Ders: dış HTTP sağlayıcıları için en az bir gerçek-HTTP testi gerekir.
+
+## #39 — Yeni NOT NULL sütun eski test verisini kırdı (Sprint 6)
+`roadmap.title` NOT NULL (V10, geriye dönük doldurulmuş) olduğundan entity'yi doğrudan kaydeden eski bir test hata verdi; üretim kodu başlığı her zaman atar. Test düzeltildi.

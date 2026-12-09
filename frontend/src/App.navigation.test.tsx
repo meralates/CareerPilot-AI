@@ -19,7 +19,7 @@ describe('page-to-page navigation', () => {
 
   it('keeps the app shell visible across rapid navigation between every page', async () => {
     render(<App />)
-    const labels = ['My Profile', 'Job Management', 'Network Hub', 'Career Development', 'Career Calendar', 'Application Insights', 'Settings', 'Dashboard']
+    const labels = ['My Profile', 'Job Management', 'Network Hub', 'Career Development', 'Career Calendar', 'Insights', 'Career Reports', 'Settings', 'Dashboard']
     for (let round = 0; round < 2; round++) {
       for (const label of labels) {
         fireEvent.click((await screen.findAllByRole('link', { name: label }))[0])

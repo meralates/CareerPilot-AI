@@ -50,6 +50,12 @@ public class ApplicationController {
     }
 
     /** Durum geçmişine yeni bir tarihli kayıt ekler; önceki geçmiş korunur. */
+    @PatchMapping("/{id}/feedback")
+    public ApplicationResponse updateFeedback(
+            @PathVariable Long id, @Valid @RequestBody com.careerpilot.job.dto.ApplicationFeedbackRequest request) {
+        return applicationService.updateFeedback(id, request);
+    }
+
     @PatchMapping("/{id}/status")
     public ApplicationResponse changeStatus(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return applicationService.changeStatus(id, request);
