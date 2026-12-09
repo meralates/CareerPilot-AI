@@ -17,6 +17,18 @@ import java.util.Set;
 @Table(name = "contact")
 public class Contact extends BaseEntity {
 
+    /** Sahip kullanıcı (ADR-0006); servis katmanı her sorguda bu alana göre filtreler. */
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private Long ownerId;
+
+    public Long getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(Long ownerId) {
+        this.ownerId = ownerId;
+    }
+
     @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;
 

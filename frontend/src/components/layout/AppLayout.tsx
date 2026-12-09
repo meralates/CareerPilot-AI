@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Menu, X, LogOut } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import ErrorBoundary from '@/features/ErrorBoundary'
 import { useAuth } from '@/features/auth/AuthContext'
 import { NAV_ITEMS } from './navigation'
 
@@ -44,6 +45,7 @@ function SignOutButton({ onClick }: { onClick: () => void }) {
 export default function AppLayout() {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const { logout } = useAuth()
+  const { pathname } = useLocation()
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -108,7 +110,9 @@ export default function AppLayout() {
         )}
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/apiClient'
-import type { LearningStatus, Skill, SkillInput } from './types'
+import type { LearningGoalInput, LearningStatus, Skill, SkillInput } from './types'
 
 export interface SkillFilters {
   category?: string
@@ -10,6 +10,15 @@ export interface SkillFilters {
 export interface SkillImportResult {
   accepted: { row: number; skill: SkillInput }[]
   errors: { row: number; field: string; message: string }[]
+  /** Skills that already exist: the existing record is kept, nothing is overwritten. */
+  duplicates: {
+    row: number
+    name: string
+    existingCategory: string | null
+    existingLevel: number
+    importedCategory: string | null
+    importedLevel: number
+  }[]
   importedCount: number
 }
 
@@ -30,5 +39,8 @@ export const skillApi = {
     apiFetch<Skill>('/api/skills', { method: 'POST', body: JSON.stringify(input) }),
   update: (id: number, input: SkillInput) =>
     apiFetch<Skill>(`/api/skills/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+  saveLearningGoal: (id: number, input: LearningGoalInput) =>
+    apiFetch<Skill>(`/api/skills/${id}/learning-goal`, { method: 'PUT', body: JSON.stringify(input) }),
+  removeLearningGoal: (id: number) => apiFetch<Skill>(`/api/skills/${id}/learning-goal`, { method: 'DELETE' }),
   remove: (id: number) => apiFetch<void>(`/api/skills/${id}`, { method: 'DELETE' }),
 }

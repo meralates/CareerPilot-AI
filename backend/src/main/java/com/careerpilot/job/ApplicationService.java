@@ -29,13 +29,19 @@ public class ApplicationService {
     private final JobPostingService jobPostingService;
     private final ResumeRepository resumeRepository;
     private final ContactRepository contactRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
+    private final com.careerpilot.profile.ProfileService profileService;
 
     public ApplicationService(
             ApplicationRepository applicationRepository,
             StatusEventRepository statusEventRepository,
             JobPostingService jobPostingService,
             ResumeRepository resumeRepository,
-            ContactRepository contactRepository) {
+            ContactRepository contactRepository,
+            com.careerpilot.common.CurrentUser currentUser,
+            com.careerpilot.profile.ProfileService profileService) {
+        this.currentUser = currentUser;
+        this.profileService = profileService;
         this.applicationRepository = applicationRepository;
         this.statusEventRepository = statusEventRepository;
         this.jobPostingService = jobPostingService;
@@ -46,8 +52,9 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public List<ApplicationResponse> list(Long jobPostingId) {
         List<Application> applications = jobPostingId != null
-                ? applicationRepository.findByJobPostingIdOrderByCreatedAtDesc(jobPostingId)
-                : applicationRepository.findAllByOrderByCreatedAtDesc();
+                ? applicationRepository.findByJobPostingIdOrderByCreatedAtDesc(
+                        jobPostingService.findOrThrow(jobPostingId).getId())
+                : applicationRepository.findAllOwned(currentUser.id());
         return applications.stream().map(this::toResponse).toList();
     }
 
@@ -98,7 +105,7 @@ public class ApplicationService {
     public ApplicationResponse scheduleInterview(Long applicationId, Long eventId, InterviewScheduleRequest request) {
         Application application = findOrThrow(applicationId);
         StatusEvent event = statusEventRepository.findById(eventId)
-                .filter(e -> e.getApplication().getId().equals(applicationId))
+                .filter(e -> e.getApplication().getId().equals(application.getId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Status event not found: " + eventId));
         if (event.getStatus() != ApplicationStatus.INTERVIEW) {
             throw new BadRequestException("Only INTERVIEW status events can be scheduled");
@@ -114,14 +121,14 @@ public class ApplicationService {
     }
 
     private Application findOrThrow(Long id) {
-        return applicationRepository.findById(id)
+        return applicationRepository.findByIdAndJobPostingOwnerId(id, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + id));
     }
 
     private void applyEditableFields(Application application, ApplicationRequest request) {
         if (request.resumeId() != null) {
             Resume resume = resumeRepository
-                    .findById(request.resumeId())
+                    .findByIdAndUserProfileId(request.resumeId(), profileService.getOrCreateProfile().getId())
                     .orElseThrow(() -> new BadRequestException("Resume not found: " + request.resumeId()));
             application.setResume(resume);
         } else {
@@ -130,7 +137,7 @@ public class ApplicationService {
 
         if (request.referralContactId() != null) {
             Contact contact = contactRepository
-                    .findById(request.referralContactId())
+                    .findByIdAndOwnerId(request.referralContactId(), currentUser.id())
                     .orElseThrow(() -> new BadRequestException("Contact not found: " + request.referralContactId()));
             application.setReferralContact(contact);
         } else {

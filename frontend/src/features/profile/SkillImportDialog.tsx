@@ -9,17 +9,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/apiClient'
 
 const MAX_JSON_LENGTH = 1_000_000
-const EXAMPLE = JSON.stringify([{
-  name: 'TypeScript',
-  category: 'Language',
-  currentLevel: 1,
-  targetLevel: 3,
-  learningStatus: 'IN_PROGRESS',
-  learningGoal: 'Build a typed API client',
-  targetDate: '2027-03-01',
-  notes: 'Practice weekly',
-  resources: [{ title: 'TypeScript Handbook', url: 'https://www.typescriptlang.org/docs/', notes: 'Start with narrowing' }],
-}], null, 2)
+const EXAMPLE = JSON.stringify([
+  { name: 'TypeScript', category: 'Language', currentLevel: 2, notes: 'Optional note' },
+  { name: 'Docker', category: 'DevOps', currentLevel: 3 },
+], null, 2)
 
 export default function SkillImportDialog({ onImported }: { onImported: () => void }) {
   const [open, setOpen] = useState(false)
@@ -78,6 +71,7 @@ export default function SkillImportDialog({ onImported }: { onImported: () => vo
     }
   }
 
+  const duplicates = preview?.duplicates ?? []
   const errors = [...(preview?.errors ?? []), ...(result?.errors ?? [])]
   const skippedCount = new Set(errors.filter(({ row }) => row > 0).map(({ row }) => row)).size
 
@@ -94,13 +88,17 @@ export default function SkillImportDialog({ onImported }: { onImported: () => vo
         <DialogHeader>
           <DialogTitle>Import Skills</DialogTitle>
           <DialogDescription>
-            Paste or upload a JSON array of up to 500 skills. Each skill needs a name, both levels (0–5), and a learning status
-            (NOT_STARTED, IN_PROGRESS, or COMPLETED).
+            Paste or upload a JSON array of up to 500 skills. Each skill needs a name and a current level (0–5);
+            category and notes are optional. Skills you already have are never overwritten, and imported skills do
+            not become learning goals.
           </DialogDescription>
         </DialogHeader>
         <details className="text-sm">
           <summary className="cursor-pointer text-primary">Example JSON</summary>
           <pre className="mt-2 overflow-auto rounded-md bg-muted p-3 text-xs">{EXAMPLE}</pre>
+          <a href="/samples/skills-import-sample.json" download className="mt-2 inline-block text-primary hover:underline">
+            Download sample file
+          </a>
         </details>
         <div className="space-y-2">
           <Label htmlFor="skills-import-file">Upload JSON file</Label>
@@ -118,6 +116,22 @@ export default function SkillImportDialog({ onImported }: { onImported: () => vo
                     <summary className="cursor-pointer break-words">Row {row} · {skill.name}</summary>
                     <pre className="mt-2 whitespace-pre-wrap break-words text-xs">{JSON.stringify(skill, null, 2)}</pre>
                   </details>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {duplicates.length > 0 && (
+          <section aria-label="Duplicate skills" className="space-y-1 text-sm">
+            <p className="font-medium text-foreground">
+              {duplicates.length} already in your skills — your existing values are kept (nothing is overwritten):
+            </p>
+            <ul className="max-h-40 list-disc overflow-auto pl-5 text-muted-foreground">
+              {duplicates.map((d) => (
+                <li key={d.row}>
+                  {d.name}: existing level {d.existingLevel}
+                  {d.existingCategory ? ` (${d.existingCategory})` : ''} · file level {d.importedLevel}
+                  {d.importedCategory ? ` (${d.importedCategory})` : ''}
                 </li>
               ))}
             </ul>

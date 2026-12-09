@@ -59,7 +59,8 @@ class SkillImportTest {
                 .andExpect(jsonPath("$[1].resources[0].notes").value("Narrowing"));
         submit(json, false, List.of(1, 4)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.importedCount").value(0))
-                .andExpect(jsonPath("$.errors", hasSize(2)));
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.duplicates", hasSize(2)));
     }
 
     @Test
@@ -79,7 +80,8 @@ class SkillImportTest {
                         """)).andExpect(status().isCreated());
 
         submit(json, false, List.of(1, 3)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.errors[0].row").value(1))
+                .andExpect(jsonPath("$.duplicates[0].row").value(1))
+                .andExpect(jsonPath("$.duplicates[0].existingLevel").value(1))
                 .andExpect(jsonPath("$.accepted[0].row").value(3))
                 .andExpect(jsonPath("$.importedCount").value(1));
     }

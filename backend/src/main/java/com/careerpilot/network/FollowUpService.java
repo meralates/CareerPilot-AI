@@ -31,20 +31,23 @@ public class FollowUpService {
 
     private final InteractionRepository interactionRepository;
 
-    public FollowUpService(InteractionRepository interactionRepository) {
+    private final com.careerpilot.common.CurrentUser currentUser;
+
+    public FollowUpService(InteractionRepository interactionRepository, com.careerpilot.common.CurrentUser currentUser) {
         this.interactionRepository = interactionRepository;
+        this.currentUser = currentUser;
     }
 
     @Transactional(readOnly = true)
     public List<FollowUp> between(LocalDate from, LocalDate to) {
-        return toFollowUps(interactionRepository.findFollowUpsBetween(from, to));
+        return toFollowUps(interactionRepository.findFollowUpsBetween(currentUser.id(), from, to));
     }
 
     /** Henüz tamamlanmamış takipler; kişi başına en erken tarihli olan, tarihe göre artan. */
     @Transactional(readOnly = true)
     public List<FollowUp> pending() {
         Map<Long, FollowUp> earliestPerContact = new LinkedHashMap<>();
-        for (FollowUp followUp : toFollowUps(interactionRepository.findAllWithFollowUp())) {
+        for (FollowUp followUp : toFollowUps(interactionRepository.findAllWithFollowUp(currentUser.id()))) {
             if (!followUp.completed() && !followUp.contactInactive()) {
                 earliestPerContact.putIfAbsent(followUp.contactId(), followUp);
             }

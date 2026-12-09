@@ -13,21 +13,25 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    private final com.careerpilot.common.CurrentUser currentUser;
+
+    public CategoryService(CategoryRepository categoryRepository, com.careerpilot.common.CurrentUser currentUser) {
         this.categoryRepository = categoryRepository;
+        this.currentUser = currentUser;
     }
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> list() {
-        return categoryRepository.findAllByOrderByNameAsc().stream().map(CategoryResponse::from).toList();
+        return categoryRepository.findAllByOwnerIdOrderByNameAsc(currentUser.id()).stream().map(CategoryResponse::from).toList();
     }
 
     @Transactional
     public CategoryResponse create(CategoryRequest request) {
-        if (categoryRepository.findByNameIgnoreCase(request.name()).isPresent()) {
+        if (categoryRepository.findByOwnerIdAndNameIgnoreCase(currentUser.id(), request.name()).isPresent()) {
             throw new BadRequestException("A category with this name already exists");
         }
         Category category = new Category();
+        category.setOwnerId(currentUser.id());
         category.setName(request.name());
         return CategoryResponse.from(categoryRepository.save(category));
     }
@@ -35,7 +39,7 @@ public class CategoryService {
     @Transactional
     public void delete(Long id) {
         Category category = categoryRepository
-                .findById(id)
+                .findByIdAndOwnerId(id, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
         categoryRepository.delete(category);
     }

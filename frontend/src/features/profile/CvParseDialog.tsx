@@ -79,12 +79,7 @@ function toSkillInput(item: CvSkillItem): SkillInput {
     name: item.name,
     category: item.category,
     currentLevel: 1,
-    targetLevel: 3,
-    learningStatus: 'NOT_STARTED',
     notes: item.evidence,
-    learningGoal: null,
-    targetDate: null,
-    resources: [],
   }
 }
 

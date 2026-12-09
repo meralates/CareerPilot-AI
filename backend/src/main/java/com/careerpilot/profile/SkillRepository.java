@@ -27,7 +27,10 @@ public interface SkillRepository extends JpaRepository<Skill, Long> {
             @Param("currentLevel") Short currentLevel,
             @Param("learningStatus") LearningStatus learningStatus);
 
-    List<Skill> findByTargetDateBetweenOrderByTargetDateAscIdAsc(LocalDate from, LocalDate to);
+    List<Skill> findByUserProfileIdAndLearningGoalActiveTrueAndTargetDateBetweenOrderByTargetDateAscIdAsc(
+            Long userProfileId, LocalDate from, LocalDate to);
 
-    List<Skill> findByLearningStatusOrderByTargetDateAscNameAsc(LearningStatus learningStatus);
+    /** Yalnızca kullanıcının oluşturduğu VE şu an üzerinde çalıştığı (IN_PROGRESS) öğrenme hedefleri. */
+    List<Skill> findByUserProfileIdAndLearningGoalActiveTrueAndLearningStatusOrderByTargetDateAscNameAsc(
+            Long userProfileId, LearningStatus status);
 }

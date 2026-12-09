@@ -1,8 +1,13 @@
-# Proje Durumu (son güncelleme: 2026-12-09, Sprint 4 sonu)
+# Proje Durumu (son güncelleme: 2026-12-09, Sprint 5 sonu)
 
 Bu dosya, bir sonraki Claude oturumunun kaldığımız yerden hızlıca devam edebilmesi için tutulur. Ayrıntılar için `docs/sprint-reports/`, `docs/DEVELOPMENT_LOG.md`, `docs/CHALLENGES.md`, `CLAUDE.md`'ye bakın — bu yalnızca bir özet/indeks.
 
 ## Nerede kaldık
+
+**Sprint 5 (Product Experience & Core Improvements) geliştirmesi tamamlandı (auth hariç), kullanıcı onayı bekliyor** (bkz. `docs/sprint-reports/sprint-05.md`). Son commit hâlâ `c59f5fc`; Sprint 5 değişiklikleri **commit edilmedi**. Flyway V8 uygulandı (gerçek veri korundu, içerik hash'iyle doğrulandı). Backend 156/156, frontend 63/63. Docker 3/3 güncel imajlarla çalışıyor. **Çok kullanıcılı auth uygulanmadı:** `docs/decisions/0006-multi-user-auth-impact-and-migration-plan.md` onay bekliyor (V9 + kimlik doğrulama değişikliği onaysız yapılmaz). 25 yetkinlik JSON'u: `docs/samples/skills-inventory-25.json`.
+
+---
+(Önceki durum — Sprint 4)
 
 **Sprint 4 (Dashboard, Career Calendar, Application Insights) geliştirmesi tamamlandı, kullanıcı onayı bekliyor** (bkz. `docs/sprint-reports/sprint-04.md`). Son yerel commit hâlâ `1bdf810` (Sprint 3E); Sprint 4 değişiklikleri **commit edilmedi**, push/deployment yapılmadı. Uygulama Docker'da güncel imajlarla çalışır durumda (V7 uygulandı, gerçek veri korunmuş). Sprint 4 hiçbir AI çağrısı yapmadı (maliyet 0). Onay bekleyen kararlar sprint-04.md §7'dedir (V7 şeması, geri dönüş semantiği, modül bağımlılık yönü, eşikler).
 
@@ -78,3 +83,6 @@ Final kontroller: backend 126/126, frontend 32/32 test geçti; `git status`/`git
 - **`@IntegrationTest`'in sınıf seviyesindeki `@Transactional`'ı, bazı hata sınıflarını (readOnly ihlali, iç istisnanın rollback-only işaretlemesi, oturumlar arası Set sırası) yapısal olarak hiç yakalayamaz** (Sprint 3E'de eklendi — bkz. `docs/CHALLENGES.md`): bu sınıf hatalar için `com.careerpilot.NonTransactionalIntegrationTest` kullanılmalı (`TransactionBoundaryRegressionTest`, örnek). Bu anotasyonla yazılan her test sınıfı kendi commit ettiği veriyi `@AfterEach`'te elle temizlemelidir — `jobPostingRepository.deleteAll()` + `userProfileRepository.deleteAll()` (CASCADE ile tüm bağımlı tabloları temizler, bkz. V1 migration) yeterlidir.
 - **Job Analysis'in AI çağrısına `temperature` parametresi eklendi** (Sprint 3E, `OpenRouterProperties.temperature`, varsayılan 0.2, `OPENROUTER_TEMPERATURE` ile override edilebilir) — tüm AI özellikleri için geçerlidir (`OpenRouterClientImpl` merkezi). Re-analysis tutarlılığını artırır ama LLM çıktısının deterministik olduğunu garanti etmez.
 - **JVM'in varsayılan yerel ayarı artık `CareerPilotBackendApplication`'daki bir static blok tarafından `Locale.US`'e sabitleniyor** (Sprint 3E) — hem `main()` hem `@SpringBootTest` için geçerlidir (ikisi de bu sınıfı yapılandırma kaynağı olarak yükler). Bean validation mesajlarının İngilizce kalmasını garanti eder; CHALLENGES.md #24'teki `Locale.ROOT` kullanımıyla aynı kök nedeni (platform yerel ayarına bağımlılık) uygulama genelinde kapatır.
+
+## Sprint 5 — Auth durumu
+Çok kullanıcılı kimlik doğrulama uygulandı (ADR-0006). Legacy hesap: V9 ile mevcut veriye bağlandı. Gerçek parola ile girişi yalnızca kullanıcı doğrulayabilir (parola bilinmiyor/okunmadı).

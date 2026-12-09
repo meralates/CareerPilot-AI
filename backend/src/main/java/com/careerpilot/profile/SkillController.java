@@ -1,6 +1,7 @@
 package com.careerpilot.profile;
 
 import com.careerpilot.profile.dto.SkillImportResult;
+import com.careerpilot.profile.dto.LearningGoalRequest;
 import com.careerpilot.profile.dto.SkillRequest;
 import com.careerpilot.profile.dto.SkillResponse;
 import jakarta.validation.Valid;
@@ -54,6 +55,16 @@ public class SkillController {
     @PutMapping("/{id}")
     public SkillResponse update(@PathVariable Long id, @Valid @RequestBody SkillRequest request) {
         return skillService.update(id, request);
+    }
+
+    @PutMapping("/{id}/learning-goal")
+    public SkillResponse saveLearningGoal(@PathVariable Long id, @Valid @RequestBody LearningGoalRequest request) {
+        return skillService.saveLearningGoal(id, request);
+    }
+
+    @DeleteMapping("/{id}/learning-goal")
+    public SkillResponse removeLearningGoal(@PathVariable Long id) {
+        return skillService.removeLearningGoal(id);
     }
 
     @DeleteMapping("/{id}")

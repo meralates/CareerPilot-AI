@@ -294,3 +294,10 @@ Commit/push/deployment yapılmadı, Sprint 4 başlatılmadı — kullanıcı ona
 - **Tarayıcı doğrulaması**: gerçek veriye dokunmamak için geçici veritabanı + yerel backend (8081) + geçici vite (5174), tamamen kurgusal veri; masaüstü ve mobil (375px) kontrol edildi; hepsi sonrasında silindi.
 - **AI maliyeti**: 0 (hiçbir OpenRouter çağrısı yapılmadı; testler `OpenRouterClient`'a hiç dokunmaz).
 - Commit/push/deployment **yapılmadı**.
+
+## Sprint 5 — Product Experience & Core Improvements (2026-12-09)
+
+Ayrıntı: `docs/sprint-reports/sprint-05.md`. Özet: kritik hata düzeltmeleri (beyaz ekran, Resume AI, imaj doğrulaması), V8 migration (skill/learning goal ayrımı + profil alanları), Dashboard yeniden düzenleme, profesyonel Profile Overview + fotoğraf + Word CV export, Import Skills iyileştirmesi + 25 yetkinlik JSON'u. **Kimlik doğrulama/çok kullanıcılı geçiş uygulanmadı**: ADR-0006 (etki analizi + migration planı) kullanıcı onayı bekliyor.
+
+## 2026-12-09 — Sprint 5: çok kullanıcılı auth (ADR-0006) uygulandı
+V9 migration, `app_user`, JWT subject=id, `common.CurrentUser`, tüm repository/servislerde sahiplik filtresi, `userId` AI cache anahtarlarında, frontend Sign in/Sign up/Logout. Backend 168 test, frontend 66 test geçti. V9 önce gerçek verinin klonunda denendi, sonra gerçek DB'ye uygulandı; içerik özetleri öncesi/sonrası birebir aynı.

@@ -1,5 +1,7 @@
 # ADR-0003: Tek kullanıcılı authentication stratejisi
 
+**Durum: ESKİDİ (superseded) — ADR-0006 ile çok kullanıcılı kimliğe geçildi (2026-12-09).**
+
 **Tarih:** 2026-12-07
 
 ## Bağlam

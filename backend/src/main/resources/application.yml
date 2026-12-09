@@ -16,6 +16,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    placeholders:
+      # V9: mevcut (tek kullanıcılı dönem) verinin sahibi olacak legacy hesabın e-postası (ADR-0006).
+      legacy_email: ${APP_LEGACY_EMAIL:}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -36,7 +39,7 @@ management:
 app:
   security:
     # Kaynak kodda hiçbir varsayılan kimlik bilgisi tutulmaz; bu değerler ortam değişkeninden gelmelidir.
-    auth-username: ${APP_AUTH_USERNAME:}
+    # auth-password-hash: yalnızca V9 sonrası legacy hesabın parolasını TEK SEFERLİK devralmak için okunur (ADR-0006).
     auth-password-hash: ${APP_AUTH_PASSWORD_HASH:}
     jwt-secret: ${APP_JWT_SECRET:}
     jwt-expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:43200}
@@ -45,13 +48,15 @@ app:
     # Docker'da kalıcı bir volume'a mount edilir (bkz. docker-compose.yml); yerelde
     # backend/ çalışma dizini altında bir klasör olarak otomatik oluşturulur.
     resume-directory: ${RESUME_STORAGE_DIR:./data/resumes}
+    # Profil fotoğrafları CV'lerle aynı kalıcı volume'un alt dizininde tutulur.
+    photo-directory: ${PHOTO_STORAGE_DIR:${RESUME_STORAGE_DIR:./data/resumes}/photos}
     max-resume-file-size-bytes: 10485760
 
 openrouter:
   api-key: ${OPENROUTER_API_KEY:}
   model: ${OPENROUTER_MODEL:}
   base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
-  timeout-seconds: ${OPENROUTER_TIMEOUT_SECONDS:30}
+  timeout-seconds: ${OPENROUTER_TIMEOUT_SECONDS:60}
   max-retries: ${OPENROUTER_MAX_RETRIES:2}
   max-input-tokens: ${OPENROUTER_MAX_INPUT_TOKENS:4000}
   max-output-tokens: ${OPENROUTER_MAX_OUTPUT_TOKENS:2000}

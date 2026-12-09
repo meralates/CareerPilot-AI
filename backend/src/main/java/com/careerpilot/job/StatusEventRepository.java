@@ -16,8 +16,9 @@ public interface StatusEventRepository extends JpaRepository<StatusEvent, Long> 
     @Query("""
             SELECT e FROM StatusEvent e JOIN FETCH e.application a JOIN FETCH a.jobPosting
             WHERE e.status = com.careerpilot.job.ApplicationStatus.INTERVIEW
+              AND a.jobPosting.ownerId = :ownerId
               AND e.scheduledAt >= :from AND e.scheduledAt < :to
             ORDER BY e.scheduledAt ASC, e.id ASC
             """)
-    List<StatusEvent> findInterviewsScheduledBetween(@Param("from") Instant from, @Param("to") Instant to);
+    List<StatusEvent> findInterviewsScheduledBetween(@Param("ownerId") Long ownerId, @Param("from") Instant from, @Param("to") Instant to);
 }

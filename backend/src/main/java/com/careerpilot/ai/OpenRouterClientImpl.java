@@ -64,7 +64,10 @@ public class OpenRouterClientImpl implements OpenRouterClient {
         int totalAttempts = properties.getMaxRetries() + 1;
         for (int attempt = 1; attempt <= totalAttempts; attempt++) {
             try {
-                String rawResponse = callOnce(request.systemPrompt(), userPrompt);
+                int maxOutputTokens = request.maxOutputTokens() != null
+                        ? Math.max(request.maxOutputTokens(), properties.getMaxOutputTokens())
+                        : properties.getMaxOutputTokens();
+                String rawResponse = callOnce(request.systemPrompt(), userPrompt, maxOutputTokens);
                 AiCompletionResult result = parseResponse(rawResponse);
                 usageLogger.logSuccess(request.module(), request.promptId(), request.promptVersion(),
                         result.modelUsed(), result.inputTokens(), result.outputTokens(),
@@ -101,13 +104,13 @@ public class OpenRouterClientImpl implements OpenRouterClient {
         throw lastFailure;
     }
 
-    private String callOnce(String systemPrompt, String userPrompt) {
+    private String callOnce(String systemPrompt, String userPrompt, int maxOutputTokens) {
         Map<String, Object> body = Map.of(
                 "model", properties.getModel(),
                 "messages", List.of(
                         Map.of("role", "system", "content", systemPrompt),
                         Map.of("role", "user", "content", userPrompt)),
-                "max_tokens", properties.getMaxOutputTokens(),
+                "max_tokens", maxOutputTokens,
                 "temperature", properties.getTemperature(),
                 "response_format", Map.of("type", "json_object"));
 
@@ -126,6 +129,12 @@ public class OpenRouterClientImpl implements OpenRouterClient {
             String content = root.path("choices").path(0).path("message").path("content").asText(null);
             if (content == null) {
                 throw new AiProviderException("Unexpected response shape from AI provider (no message content)");
+            }
+            if ("length".equals(root.path("choices").path(0).path("finish_reason").asText(null))) {
+                // Çıktı token sınırında kesildi: yarım JSON'u şema hatası gibi göstermek yerine nedeni söyle.
+                throw new AiResponseValidationException(
+                        "The AI response was cut off because it reached the output size limit. "
+                                + "Try again, or raise OPENROUTER_MAX_OUTPUT_TOKENS.");
             }
             int inputTokens = root.path("usage").path("prompt_tokens").asInt(0);
             int outputTokens = root.path("usage").path("completion_tokens").asInt(0);

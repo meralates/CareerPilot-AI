@@ -2,6 +2,7 @@ package com.careerpilot.profile;
 
 import com.careerpilot.profile.dto.SkillImportResult;
 import com.careerpilot.profile.dto.SkillImportResult.AcceptedRow;
+import com.careerpilot.profile.dto.SkillImportResult.DuplicateRow;
 import com.careerpilot.profile.dto.SkillImportResult.RowError;
 import com.careerpilot.profile.dto.SkillRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -18,7 +19,9 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -76,9 +79,10 @@ public class SkillImportService {
         }
         UserProfile profile = preview ? profiles.findProfile().orElse(null) : profiles.getOrCreateProfile();
         List<Skill> existing = profile == null ? List.of() : skills.findByUserProfileIdOrderByNameAsc(profile.getId());
-        Set<String> names = existing.stream()
-                .map(skill -> nameKey(skill.getName()))
-                .collect(Collectors.toSet());
+        Map<String, Skill> existingByName = new HashMap<>();
+        existing.forEach(skill -> existingByName.put(nameKey(skill.getName()), skill));
+        Set<String> seenInImport = new HashSet<>();
+        List<DuplicateRow> duplicates = new ArrayList<>();
         List<AcceptedRow> accepted = new ArrayList<>();
         List<RowError> errors = new ArrayList<>();
         Set<Integer> selectedRows = rows == null ? Set.of() : new HashSet<>(rows);
@@ -92,8 +96,16 @@ public class SkillImportService {
             if (request == null) {
                 continue;
             }
-            if (!names.add(nameKey(request.name()))) {
-                errors.add(new RowError(row, "name", "A skill with this name already exists or appears earlier in the import."));
+            String key = nameKey(request.name());
+            Skill current = existingByName.get(key);
+            if (current != null) {
+                // Mevcut kayıt asla ezilmez; kullanıcıya mevcut ve yeni değer gösterilir.
+                duplicates.add(new DuplicateRow(row, request.name(), current.getCategory(), current.getCurrentLevel(),
+                        request.category(), request.currentLevel()));
+                continue;
+            }
+            if (!seenInImport.add(key)) {
+                errors.add(new RowError(row, "name", "This skill name appears earlier in the import file."));
                 continue;
             }
             accepted.add(new AcceptedRow(row, request));
@@ -101,7 +113,7 @@ public class SkillImportService {
         if (!preview) {
             accepted.forEach(entry -> skillService.saveNew(profile, entry.skill()));
         }
-        return new SkillImportResult(accepted, errors, preview ? 0 : accepted.size());
+        return new SkillImportResult(accepted, errors, duplicates, preview ? 0 : accepted.size());
     }
 
     private SkillRequest validate(JsonNode input, int row, List<RowError> errors) {
@@ -111,6 +123,9 @@ public class SkillImportService {
         }
         int initialErrors = errors.size();
         for (String field : List.of("currentLevel", "targetLevel")) {
+            if ("targetLevel".equals(field) && (input.path(field).isMissingNode() || input.path(field).isNull())) {
+                continue; // targetLevel isteğe bağlı: yalnızca öğrenme hedefi verisi için.
+            }
             if (!input.path(field).isIntegralNumber() || !input.path(field).canConvertToInt()
                     || input.path(field).intValue() < 0 || input.path(field).intValue() > 5) {
                 errors.add(new RowError(row, field, "Use a whole number from 0 to 5."));
@@ -197,6 +212,6 @@ public class SkillImportService {
     }
 
     private static SkillImportResult documentError(String message) {
-        return new SkillImportResult(List.of(), List.of(new RowError(0, "", message)), 0);
+        return new SkillImportResult(List.of(), List.of(new RowError(0, "", message)), List.of(), 0);
     }
 }

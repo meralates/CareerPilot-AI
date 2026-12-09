@@ -12,11 +12,45 @@ export interface Profile {
   fullName: string
   targetPosition: string | null
   updatedAt: string
+  email: string | null
+  phone: string | null
+  location: string | null
+  linkedinUrl: string | null
+  githubUrl: string | null
+  websiteUrl: string | null
+  /** Manually written summary; null when the user has not written one. */
+  professionalSummary: string | null
+  /** Deterministic summary built from saved profile data (no AI); null when there is not enough data. */
+  generatedSummary: string | null
+  hasPhoto: boolean
 }
 
 export interface ProfileUpdateInput {
   fullName: string
   targetPosition?: string | null
+  email?: string | null
+  phone?: string | null
+  location?: string | null
+  linkedinUrl?: string | null
+  githubUrl?: string | null
+  websiteUrl?: string | null
+  professionalSummary?: string | null
+}
+
+export type CvSection =
+  | 'SUMMARY'
+  | 'EXPERIENCE'
+  | 'EDUCATION'
+  | 'SKILLS'
+  | 'PROJECTS'
+  | 'CERTIFICATIONS'
+  | 'LANGUAGES'
+  | 'LINKS'
+
+export interface CvExportInput {
+  sections: CvSection[]
+  projectIds: number[]
+  includePhoto: boolean
 }
 
 // --- Education ---
@@ -86,16 +120,22 @@ export interface Skill {
   targetDate: string | null
   resources: SkillResource[]
   relatedProjects: EntitySummary[]
+  /** true only when the user explicitly created a learning goal for this skill. */
+  learningGoalActive: boolean
 }
 
+/** Skill inventory fields only (My Skills). Learning goals use {@link LearningGoalInput}. */
 export interface SkillInput {
   name: string
   category?: string | null
   currentLevel: number
+  notes?: string | null
+}
+
+export interface LearningGoalInput {
   targetLevel: number
   learningStatus: LearningStatus
-  notes?: string | null
-  learningGoal?: string | null
+  learningObjective?: string | null
   targetDate?: string | null
   resources: SkillResource[]
 }

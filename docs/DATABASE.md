@@ -154,3 +154,18 @@ Bu, hem onaylanan "query-time aggregation" kararıyla hem de "gereksiz mühendis
 
 ### Enum temsili
 Tüm durum/kategori alanları `VARCHAR + CHECK` ile temsil edilir (native Postgres `ENUM` değil) — yeni bir değer eklemek `ALTER TYPE` yerine sıradan bir migration ile yapılabilir.
+
+## Sprint 5: `V8__skill_learning_goal_separation.sql`
+
+Yalnızca **ekleme** yapar; hiçbir mevcut kayıt silinmez/yeniden oluşturulmaz.
+
+- `skill.is_learning_goal BOOLEAN NOT NULL DEFAULT FALSE` — Skill envanteri (My Skills) ile Learning Goal ayrımı. Geriye dönük doldurma: `learning_status <> 'NOT_STARTED'` **veya** `learning_goal`/`target_date` dolu **veya** `skill_resource` kaydı olan yetkinlikler `TRUE`; diğerleri (yalnızca varsayılan değerli) `FALSE`. Kısmi indeks `idx_skill_learning_goal`. `current_level` hiçbir zaman otomatik değişmez.
+- `user_profile`: `email, phone, location, linkedin_url, github_url, website_url` (nullable), `professional_summary TEXT` (kullanıcının elle yazdığı özet; NULL ise özet veriden deterministik üretilir), `photo_storage_key`, `photo_content_type` (fotoğraf dosyası CV volume'unun `photos/` alt dizininde, UUID adlı).
+- Dashboard "Active Learning Goals" = `is_learning_goal AND learning_status = 'IN_PROGRESS'`; Calendar yalnızca `is_learning_goal` kayıtlarının `target_date`'ini gösterir.
+- Gerçek veride doğrulama: 4 skill → 1 öğrenme hedefi (Spring Boot, IN_PROGRESS) korundu, 3'ü envanter; tüm tablolarda içerik hash'i eski sütunlar için değişmedi.
+
+## V9 — Çok kullanıcılı sahiplik (Sprint 5, ADR-0006)
+- Yeni `app_user` (id, email, password_hash BCrypt, first_name, last_name, created_at, updated_at); benzersiz indeks `lower(email)`. Legacy hesap parolası `"!"` ile açılır (giriş yapılamaz) ve uygulama açılışında `LegacyUserBootstrap` eski `APP_AUTH_PASSWORD_HASH` özetini tek seferlik aktarır.
+- `user_profile.user_id` (NOT NULL, UNIQUE, FK → app_user ON DELETE CASCADE); `job_posting`, `contact`, `category`, `calendar_event` için `owner_id` (NOT NULL, FK ON DELETE CASCADE, indeksli). Diğer tablolar sahipliği bu köklerden (profil/ilan/kişi) devralır.
+- `category` adı artık kullanıcı başınadır: `uq_category_name` kaldırıldı, yerine `uq_category_owner_name (owner_id, lower(name))`. Varsayılan 5 kategori her yeni kullanıcıya `UserRegisteredEvent` ile açılır.
+- Geriye dönük doldurma: mevcut tüm kayıtlar legacy hesaba bağlandı; migration `APP_LEGACY_EMAIL` boşken ve veri varsa durur (sahipsiz veri bırakmaz).

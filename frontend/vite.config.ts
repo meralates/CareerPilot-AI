@@ -16,6 +16,11 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallbackDenylist: [/^\/api\//],
+        // Yeni sürüm yayınlandığında eski service worker/cache beklemeden devralınsın ve eski
+        // precache girdileri temizlensin (eski bundle'ın beyaz ekran üretmesini önler).
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
       manifest: {
         name: 'CareerPilot AI',

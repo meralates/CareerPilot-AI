@@ -2,6 +2,7 @@ package com.careerpilot.profile;
 
 import com.careerpilot.common.ResourceNotFoundException;
 import com.careerpilot.profile.dto.EntitySummary;
+import com.careerpilot.profile.dto.LearningGoalRequest;
 import com.careerpilot.profile.dto.SkillRequest;
 import com.careerpilot.profile.dto.SkillResourceRequest;
 import com.careerpilot.profile.dto.SkillResourceResponse;
@@ -46,20 +47,70 @@ public class SkillService {
         return toResponse(saveNew(profileService.getOrCreateProfile(), request));
     }
 
+    /**
+     * Yeni yetkinlik. Öğrenme alanları verilmemişse düz bir envanter kaydıdır (hedef seviye = mevcut
+     * seviye, durum NOT_STARTED, öğrenme hedefi YOK). Alanlardan biri açıkça verilmişse (eski içe
+     * aktarma formatı) kayıt öğrenme hedefi olarak da işaretlenir.
+     */
     Skill saveNew(UserProfile profile, SkillRequest request) {
         Skill skill = new Skill();
         skill.setUserProfile(profile);
-        apply(skill, request);
+        skill.setName(request.name());
+        skill.setCategory(request.category());
+        skill.setCurrentLevel(request.currentLevel());
+        skill.setNotes(request.notes());
+        boolean hasLearningFields = request.targetLevel() != null || request.learningStatus() != null
+                || request.learningGoal() != null || request.targetDate() != null
+                || (request.resources() != null && !request.resources().isEmpty());
+        skill.setLearningGoalActive(hasLearningFields);
+        skill.setTargetLevel(request.targetLevel() != null ? request.targetLevel() : request.currentLevel());
+        skill.setLearningStatus(request.learningStatus() != null ? request.learningStatus() : LearningStatus.NOT_STARTED);
+        skill.setLearningGoal(request.learningGoal());
+        skill.setTargetDate(request.targetDate());
         Skill saved = skillRepository.save(skill);
-        replaceResources(saved, request.resources());
+        if (hasLearningFields) {
+            replaceResources(saved, request.resources());
+        }
         return saved;
     }
 
+    /** Yalnızca envanter alanlarını (ad, kategori, seviye, not) günceller; öğrenme hedefine dokunmaz. */
     @Transactional
     public SkillResponse update(Long id, SkillRequest request) {
         Skill skill = findOwned(id);
-        apply(skill, request);
+        skill.setName(request.name());
+        skill.setCategory(request.category());
+        skill.setCurrentLevel(request.currentLevel());
+        skill.setNotes(request.notes());
+        if (!skill.isLearningGoalActive()) {
+            skill.setTargetLevel(request.currentLevel());
+        }
+        return toResponse(skill);
+    }
+
+    /** Var olan bir yetkinlik için öğrenme hedefi oluşturur veya günceller; currentLevel değişmez. */
+    @Transactional
+    public SkillResponse saveLearningGoal(Long id, LearningGoalRequest request) {
+        Skill skill = findOwned(id);
+        skill.setLearningGoalActive(true);
+        skill.setTargetLevel(request.targetLevel());
+        skill.setLearningStatus(request.learningStatus() != null ? request.learningStatus() : LearningStatus.NOT_STARTED);
+        skill.setLearningGoal(request.learningObjective());
+        skill.setTargetDate(request.targetDate());
         replaceResources(skill, request.resources());
+        return toResponse(skill);
+    }
+
+    /** Öğrenme hedefini kaldırır; yetkinlik (ve seviyesi) envanterde kalır. */
+    @Transactional
+    public SkillResponse removeLearningGoal(Long id) {
+        Skill skill = findOwned(id);
+        skillResourceRepository.deleteBySkillId(skill.getId());
+        skill.setLearningGoalActive(false);
+        skill.setTargetLevel(skill.getCurrentLevel());
+        skill.setLearningStatus(LearningStatus.NOT_STARTED);
+        skill.setLearningGoal(null);
+        skill.setTargetDate(null);
         return toResponse(skill);
     }
 
@@ -75,17 +126,6 @@ public class SkillService {
         return skillRepository
                 .findByIdAndUserProfileId(id, profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Skill not found: " + id));
-    }
-
-    private void apply(Skill skill, SkillRequest request) {
-        skill.setName(request.name());
-        skill.setCategory(request.category());
-        skill.setCurrentLevel(request.currentLevel());
-        skill.setTargetLevel(request.targetLevel());
-        skill.setLearningStatus(request.learningStatus());
-        skill.setNotes(request.notes());
-        skill.setLearningGoal(request.learningGoal());
-        skill.setTargetDate(request.targetDate());
     }
 
     private void replaceResources(Skill skill, List<SkillResourceRequest> resources) {

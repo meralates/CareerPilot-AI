@@ -14,17 +14,17 @@ public interface InteractionRepository extends JpaRepository<Interaction, Long> 
 
     @Query("""
             SELECT i FROM Interaction i JOIN FETCH i.contact
-            WHERE i.followUpDate BETWEEN :from AND :to
+            WHERE i.contact.ownerId = :ownerId AND i.followUpDate BETWEEN :from AND :to
             ORDER BY i.followUpDate ASC, i.id ASC
             """)
-    List<Interaction> findFollowUpsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<Interaction> findFollowUpsBetween(@Param("ownerId") Long ownerId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query("""
             SELECT i FROM Interaction i JOIN FETCH i.contact
-            WHERE i.followUpDate IS NOT NULL
+            WHERE i.contact.ownerId = :ownerId AND i.followUpDate IS NOT NULL
             ORDER BY i.followUpDate ASC, i.id ASC
             """)
-    List<Interaction> findAllWithFollowUp();
+    List<Interaction> findAllWithFollowUp(@Param("ownerId") Long ownerId);
 
     List<Interaction> findByContactIdIn(Collection<Long> contactIds);
 }

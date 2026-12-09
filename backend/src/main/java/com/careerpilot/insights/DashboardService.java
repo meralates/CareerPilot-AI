@@ -66,6 +66,7 @@ public class DashboardService {
     private final RoadmapTaskRepository roadmapTaskRepository;
     private final JobAnalysisRepository jobAnalysisRepository;
     private final Clock clock;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
     public DashboardService(
             ApplicationRepository applicationRepository,
@@ -77,7 +78,9 @@ public class DashboardService {
             ActiveRoadmapProvider activeRoadmapProvider,
             RoadmapTaskRepository roadmapTaskRepository,
             JobAnalysisRepository jobAnalysisRepository,
-            Clock clock) {
+            Clock clock,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.applicationRepository = applicationRepository;
         this.jobPostingRepository = jobPostingRepository;
         this.statusEventRepository = statusEventRepository;
@@ -97,16 +100,17 @@ public class DashboardService {
 
         List<UpcomingInterview> interviews = upcomingInterviews(today, zone);
         List<FollowUp> pending = followUpService.pending();
+        Long profileId = userProfileRepository.findByUserId(currentUser.id()).map(UserProfile::getId).orElse(-1L);
         List<LearningGoal> learningGoals = skillRepository
-                .findByLearningStatusOrderByTargetDateAscNameAsc(LearningStatus.IN_PROGRESS).stream()
+                .findByUserProfileIdAndLearningGoalActiveTrueAndLearningStatusOrderByTargetDateAscNameAsc(profileId, LearningStatus.IN_PROGRESS).stream()
                 .map(s -> new LearningGoal(
                         s.getId(), s.getName(), s.getCurrentLevel(), s.getTargetLevel(), s.getLearningGoal(), s.getTargetDate()))
                 .toList();
         RoadmapProgress roadmap = roadmapProgress();
 
         Overview overview = new Overview(
-                (int) applicationRepository.countByStatusNot(ApplicationStatus.SAVED),
-                (int) applicationRepository.countByStatusIn(ACTIVE_STATUSES),
+                (int) applicationRepository.countByJobPostingOwnerIdAndStatusNot(currentUser.id(), ApplicationStatus.SAVED),
+                (int) applicationRepository.countByJobPostingOwnerIdAndStatusIn(currentUser.id(), ACTIVE_STATUSES),
                 interviews.size(),
                 pending.size(),
                 new LearningProgress(
@@ -117,7 +121,7 @@ public class DashboardService {
 
         return new DashboardResponse(
                 overview,
-                applicationRepository.findRecentSubmitted(PageRequest.of(0, SECTION_LIMIT)).stream()
+                applicationRepository.findRecentSubmitted(currentUser.id(), PageRequest.of(0, SECTION_LIMIT)).stream()
                         .map(a -> new RecentApplication(
                                 a.getId(),
                                 a.getJobPosting().getId(),
@@ -127,7 +131,7 @@ public class DashboardService {
                                 a.getAppliedDate(),
                                 a.getCreatedAt()))
                         .toList(),
-                jobPostingRepository.findOpenDeadlinesFrom(today, PageRequest.of(0, SECTION_LIMIT)).stream()
+                jobPostingRepository.findOpenDeadlinesFrom(currentUser.id(), today, PageRequest.of(0, SECTION_LIMIT)).stream()
                         .map(j -> toDeadline(j, today))
                         .toList(),
                 interviews.stream().limit(SECTION_LIMIT).toList(),
@@ -136,10 +140,10 @@ public class DashboardService {
                         .map(f -> new FollowUpReminder(
                                 f.contactId(), f.contactName(), f.company(), f.followUpDate(), f.followUpDate().isBefore(today)))
                         .toList(),
-                userProfileRepository.findAll().stream().findFirst().map(UserProfile::getTargetPosition).orElse(null),
+                userProfileRepository.findByUserId(currentUser.id()).map(UserProfile::getTargetPosition).orElse(null),
                 learningGoals.stream().limit(SECTION_LIMIT).toList(),
                 roadmap,
-                jobAnalysisRepository.findRecentWithJob(AnalysisStatus.SUCCESS, PageRequest.of(0, SECTION_LIMIT)).stream()
+                jobAnalysisRepository.findRecentWithJob(currentUser.id(), AnalysisStatus.SUCCESS, PageRequest.of(0, SECTION_LIMIT)).stream()
                         .map(DashboardService::toRecentAnalysis)
                         .toList());
     }
@@ -148,7 +152,7 @@ public class DashboardService {
     private List<UpcomingInterview> upcomingInterviews(LocalDate today, ZoneId zone) {
         Instant from = today.atStartOfDay(zone).toInstant();
         Instant to = today.plusYears(1).atStartOfDay(zone).toInstant();
-        return statusEventRepository.findInterviewsScheduledBetween(from, to).stream()
+        return statusEventRepository.findInterviewsScheduledBetween(currentUser.id(), from, to).stream()
                 .filter(e -> !CLOSED_STATUSES.contains(e.getApplication().getStatus()))
                 .map(e -> toInterview(e, zone))
                 .toList();

@@ -109,3 +109,11 @@ open http://localhost:5173
 ```
 
 Yerel geliştirme için backend'i Docker dışında JDK 21 ile çalıştırma komutları [README.md](../README.md) içindedir.
+
+## Sprint 5 eklemeleri
+- `profile` modülü: `ProfilePhotoService` (UUID adlı dosya, imza doğrulama, yetkili endpoint), `ProfileSummaryGenerator` (deterministik özet), `CvExportService` (Apache POI, tek sütun ATS dostu .docx). `profile` → hiçbir yeni modüle bağımlı değildir.
+- Frontend: kök ve rota bazlı `ErrorBoundary` (beyaz ekranı önler), 401 olayı `AuthProvider`'a yayılır. nginx: `/assets/` eksikse 404, `sw.js`/`index.html` no-cache.
+- Bağımlılık yönü değişmedi; çok kullanıcılı sahiplik katmanı ADR-0006'da önerildi (uygulanmadı).
+
+## Kimlik ve sahiplik (ADR-0006)
+`security` modülü `AppUser`, `AuthController`, `JwtAuthenticationFilter` ve `SecurityCurrentUser`'ı barındırır; diğer modüller yalnızca `common.CurrentUser` arayüzüne bağlıdır (bağımlılık yönü korunur). Kök kayıtlar `owner_id`/`user_id` taşır; alt kayıtlar sahipliği ebeveynden alır ve servisler her sorguda sahiplik filtresi uygular.

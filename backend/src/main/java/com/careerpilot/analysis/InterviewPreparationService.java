@@ -50,6 +50,7 @@ public class InterviewPreparationService {
     private final JobAnalysisRepository jobAnalysisRepository;
     private final ResumeRepository resumeRepository;
     private final ProfileService profileService;
+    private final com.careerpilot.common.CurrentUser currentUser;
     private final ProfileSnapshotBuilder profileSnapshotBuilder;
     private final OpenRouterClient openRouterClient;
     private final OpenRouterProperties openRouterProperties;
@@ -64,6 +65,7 @@ public class InterviewPreparationService {
             JobAnalysisRepository jobAnalysisRepository,
             ResumeRepository resumeRepository,
             ProfileService profileService,
+            com.careerpilot.common.CurrentUser currentUser,
             ProfileSnapshotBuilder profileSnapshotBuilder,
             OpenRouterClient openRouterClient,
             OpenRouterProperties openRouterProperties,
@@ -76,6 +78,7 @@ public class InterviewPreparationService {
         this.jobAnalysisRepository = jobAnalysisRepository;
         this.resumeRepository = resumeRepository;
         this.profileService = profileService;
+        this.currentUser = currentUser;
         this.profileSnapshotBuilder = profileSnapshotBuilder;
         this.openRouterClient = openRouterClient;
         this.openRouterProperties = openRouterProperties;
@@ -238,7 +241,7 @@ public class InterviewPreparationService {
     }
 
     private JobPosting findJobPosting(Long jobPostingId) {
-        return jobPostingRepository.findById(jobPostingId)
+        return jobPostingRepository.findByIdAndOwnerId(jobPostingId, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Job posting not found: " + jobPostingId));
     }
 
@@ -268,7 +271,7 @@ public class InterviewPreparationService {
     private String buildCacheKey(
             JobPosting jobPosting, String model, String promptVersion, String profileVersionHash, JobAnalysis latestAnalysis) {
         String analysisPart = latestAnalysis != null ? latestAnalysis.getCacheKey() : "no-analysis";
-        return sha256(jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
+        return sha256(currentUser.id() + "|" + jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
                 + sha256(jobPosting.getFullText()) + "|" + profileVersionHash + "|" + analysisPart);
     }
 

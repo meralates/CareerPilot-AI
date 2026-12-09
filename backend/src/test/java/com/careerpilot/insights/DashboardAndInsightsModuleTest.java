@@ -42,6 +42,7 @@ class DashboardAndInsightsModuleTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private Clock clock;
+    @Autowired private com.careerpilot.common.CurrentUser currentUser;
     @Autowired private UserProfileRepository userProfileRepository;
     @Autowired private ResumeRepository resumeRepository;
     @Autowired private JobPostingRepository jobPostingRepository;
@@ -139,6 +140,7 @@ class DashboardAndInsightsModuleTest {
     @Test
     void roadmapProgressAndRecentAnalysesAreShownFromRealRecords() throws Exception {
         UserProfile profile = new UserProfile();
+        profile.setUserId(currentUser.id());
         profile.setFullName("Fictional Tester");
         profile.setTargetPosition("Staff Engineer");
         profile = userProfileRepository.save(profile);
@@ -164,6 +166,7 @@ class DashboardAndInsightsModuleTest {
         }
 
         JobPosting posting = new JobPosting();
+        posting.setOwnerId(currentUser.id());
         posting.setCompany("AnalyzedCo");
         posting.setPosition("Platform Engineer");
         posting.setFullText("Fictional text");

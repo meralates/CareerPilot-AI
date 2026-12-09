@@ -17,16 +17,18 @@ public class ActiveRoadmapProvider {
 
     private final UserProfileRepository userProfileRepository;
     private final RoadmapRepository roadmapRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
-    public ActiveRoadmapProvider(UserProfileRepository userProfileRepository, RoadmapRepository roadmapRepository) {
+    public ActiveRoadmapProvider(UserProfileRepository userProfileRepository, RoadmapRepository roadmapRepository,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.userProfileRepository = userProfileRepository;
         this.roadmapRepository = roadmapRepository;
     }
 
     @Transactional(readOnly = true)
     public Optional<Roadmap> find() {
-        return userProfileRepository.findAll().stream()
-                .findFirst()
+        return userProfileRepository.findByUserId(currentUser.id())
                 .map(UserProfile::getId)
                 .flatMap(id -> roadmapRepository.findFirstByUserProfileIdAndStatusOrderByCreatedAtDesc(
                         id, AnalysisStatus.SUCCESS));

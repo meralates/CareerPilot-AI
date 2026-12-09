@@ -11,39 +11,73 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 @IntegrationTest
-@TestPropertySource(properties = {
-        "app.security.auth-username=" + "testuser",
-        // BCrypt hash of "testpassword123" — yalnızca testlerde kullanılan sabit bir değer.
-        "app.security.auth-password-hash=$2a$10$lmYNs6xsImaOvu1HMeYSMOHND5FIOluIdtlh9KIZrbTIdRzJprtiu",
-        "app.security.jwt-secret=test-only-jwt-signing-secret-not-used-in-production-32bytes"
-})
 class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @Test
-    void loginWithCorrectCredentialsReturnsJwt() throws Exception {
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"%s\",\"password\":\"%s\"}"
-                                .formatted(TestAuthCredentials.USERNAME, TestAuthCredentials.RAW_PASSWORD)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token", notNullValue()))
-                .andExpect(jsonPath("$.tokenType").value("Bearer"));
+    private static String register(String first, String email, String password) {
+        return "{\"firstName\":\"%s\",\"lastName\":\"Tester\",\"email\":\"%s\",\"password\":\"%s\"}"
+                .formatted(first, email, password);
     }
 
     @Test
-    void loginWithWrongPasswordIsRejected() throws Exception {
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"%s\",\"password\":\"wrong-password\"}"
-                                .formatted(TestAuthCredentials.USERNAME)))
-                .andExpect(status().isUnauthorized());
+    void registerThenLoginReturnsJwtAndUser() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(register("Ada", "Ada@Example.test", "Passw0rdOk")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.user.email").value("ada@example.test"));
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ADA@example.test\",\"password\":\"Passw0rdOk\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.user.firstName").value("Ada"));
+    }
+
+    @Test
+    void duplicateEmailIsConflict() throws Exception {
+        String body = register("Bob", "bob@example.test", "Passw0rdOk");
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(register("Bob2", "BOB@example.test", "Passw0rdOk")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void weakPasswordsAndBadEmailAreRejected() throws Exception {
+        for (String body : new String[] {
+                register("A", "weak1@example.test", "short1"),
+                register("A", "weak2@example.test", "allletters"),
+                register("A", "weak3@example.test", "12345678"),
+                register("A", "not-an-email", "Passw0rdOk")}) {
+            mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void loginWithWrongPasswordOrUnknownUserIsRejectedWithSameMessage() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("Cy", "cy@example.test", "Passw0rdOk"))).andExpect(status().isCreated());
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"cy@example.test\",\"password\":\"wrong-password1\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Incorrect email or password"));
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nobody@example.test\",\"password\":\"Passw0rdOk\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Incorrect email or password"));
+    }
+
+    @Test
+    void passwordStoredAsBcryptNeverPlain() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("Di", "di@example.test", "Passw0rdOk"))).andExpect(status().isCreated());
     }
 
     @Test

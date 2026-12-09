@@ -16,7 +16,8 @@ public record SkillResponse(
         String learningGoal,
         LocalDate targetDate,
         List<SkillResourceResponse> resources,
-        List<EntitySummary> relatedProjects) {
+        List<EntitySummary> relatedProjects,
+        boolean learningGoalActive) {
 
     public static SkillResponse from(Skill skill, List<SkillResourceResponse> resources, List<EntitySummary> relatedProjects) {
         return new SkillResponse(
@@ -30,6 +31,7 @@ public record SkillResponse(
                 skill.getLearningGoal(),
                 skill.getTargetDate(),
                 resources,
-                relatedProjects);
+                relatedProjects,
+                skill.isLearningGoalActive());
     }
 }

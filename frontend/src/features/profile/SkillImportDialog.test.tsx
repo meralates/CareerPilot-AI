@@ -8,9 +8,10 @@ vi.mock('@/api/skill', () => ({ skillApi: { importSkills: vi.fn() } }))
 const preview: SkillImportResult = {
   accepted: [{
     row: 1,
-    skill: { name: 'SQL', currentLevel: 1, targetLevel: 3, learningStatus: 'NOT_STARTED', resources: [] },
+    skill: { name: 'SQL', currentLevel: 1 },
   }],
   errors: [{ row: 2, field: 'name', message: 'A skill with this name already exists.' }],
+  duplicates: [{ row: 3, name: 'Java', existingCategory: 'Language', existingLevel: 3, importedCategory: null, importedLevel: 2 }],
   importedCount: 0,
 }
 const json = '[{"name":"SQL","currentLevel":1,"targetLevel":3,"learningStatus":"NOT_STARTED"}]'
@@ -34,6 +35,7 @@ describe('skill import', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
     expect(await screen.findByText('Row 1 · SQL')).toBeInTheDocument()
+    expect(screen.getByText(/Java: existing level 3 .*file level 2/)).toBeInTheDocument()
     expect(screen.getByText(/Row 2 .*already exists/)).toBeInTheDocument()
     expect(skillApi.importSkills).toHaveBeenNthCalledWith(1, json, true, undefined)
 

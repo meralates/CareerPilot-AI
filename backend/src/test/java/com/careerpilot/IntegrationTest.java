@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(TestCurrentUserConfig.class)
 @Transactional
 public @interface IntegrationTest {
 }

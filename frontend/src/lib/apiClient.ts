@@ -1,5 +1,6 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 const TOKEN_STORAGE_KEY = 'careerpilot_token'
+export const UNAUTHORIZED_EVENT = 'careerpilot:unauthorized'
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY)
@@ -40,6 +41,8 @@ function buildHeaders(body: unknown): Headers {
 async function handleErrorResponse(response: Response): Promise<never> {
   if (response.status === 401) {
     clearStoredToken()
+    // AuthProvider'a haber ver: aksi halde oturum düşmesine rağmen arayüz "giriş yapılmış" kalır.
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     throw new ApiError(401, 'Your session has expired. Please sign in again.')
   }
   const body = await response.json().catch(() => null)
@@ -62,9 +65,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 }
 
 /** Dosya indirme/görüntüleme için — ör. CV PDF'i. */
-export async function apiFetchBlob(path: string): Promise<Blob> {
-  const headers = buildHeaders(undefined)
-  const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+export async function apiFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const headers = buildHeaders(init.body)
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
 
   if (!response.ok) {
     await handleErrorResponse(response);

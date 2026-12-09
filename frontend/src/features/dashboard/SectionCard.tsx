@@ -6,12 +6,13 @@ interface SectionCardProps {
   to?: string
   linkLabel?: string
   empty?: string
+  emptyAction?: { label: string; to: string }
   isEmpty?: boolean
   children?: ReactNode
 }
 
 /** Dashboard bölümleri için ortak kart: başlık + ilgili sayfaya bağlantı + boş durum. */
-export function SectionCard({ title, to, linkLabel = 'View all', empty, isEmpty, children }: SectionCardProps) {
+export function SectionCard({ title, to, linkLabel = 'View all', empty, emptyAction, isEmpty, children }: SectionCardProps) {
   return (
     <section className="rounded-lg border border-border bg-card p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -22,7 +23,18 @@ export function SectionCard({ title, to, linkLabel = 'View all', empty, isEmpty,
           </Link>
         )}
       </div>
-      {isEmpty ? <p className="text-sm text-muted-foreground">{empty}</p> : children}
+      {isEmpty ? (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{empty}</p>
+          {emptyAction && (
+            <Link to={emptyAction.to} className="inline-block text-sm font-medium text-primary hover:underline">
+              {emptyAction.label}
+            </Link>
+          )}
+        </div>
+      ) : (
+        children
+      )}
     </section>
   )
 }

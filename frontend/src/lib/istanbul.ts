@@ -38,11 +38,15 @@ export function instantToIstanbulInput(iso: string): string {
 }
 
 export function formatInstantIstanbul(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: APP_TIME_ZONE,
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(iso))
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: APP_TIME_ZONE,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso))
+  } catch {
+    return String(iso ?? '')
+  }
 }
 
 /** YYYY-MM-DD metnini saat dilimi kayması olmadan yerel (UTC) tarih nesnesine çevirir. */
@@ -51,7 +55,13 @@ export function parseIsoDate(value: string): Date {
 }
 
 export function formatIsoDate(value: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }): string {
-  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(parseIsoDate(value))
+  // Intl.format geçersiz tarihte RangeError fırlatır; render sırasında fırlarsa tüm sayfa çöker
+  // (beyaz ekran). Geçersiz/eksik değerde ham değeri göster.
+  try {
+    return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(parseIsoDate(value))
+  } catch {
+    return String(value ?? '')
+  }
 }
 
 export function toIsoDate(date: Date): string {

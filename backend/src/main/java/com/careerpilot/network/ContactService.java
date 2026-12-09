@@ -16,12 +16,15 @@ public class ContactService {
     private final CategoryRepository categoryRepository;
     private final InteractionRepository interactionRepository;
     private final ReferralRepository referralRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
     public ContactService(
             ContactRepository contactRepository,
             CategoryRepository categoryRepository,
             InteractionRepository interactionRepository,
-            ReferralRepository referralRepository) {
+            ReferralRepository referralRepository,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.contactRepository = contactRepository;
         this.categoryRepository = categoryRepository;
         this.interactionRepository = interactionRepository;
@@ -31,8 +34,8 @@ public class ContactService {
     @Transactional(readOnly = true)
     public List<ContactResponse> search(String search, Long categoryId) {
         List<Contact> contacts = categoryId != null
-                ? contactRepository.findByCategoryId(categoryId)
-                : contactRepository.search(blankToNull(search));
+                ? contactRepository.findByCategoryId(currentUser.id(), categoryId)
+                : contactRepository.search(currentUser.id(), blankToNull(search));
         if (categoryId != null && search != null && !search.isBlank()) {
             String needle = search.toLowerCase();
             contacts = contacts.stream()
@@ -51,6 +54,7 @@ public class ContactService {
     @Transactional
     public ContactResponse create(ContactRequest request) {
         Contact contact = new Contact();
+        contact.setOwnerId(currentUser.id());
         apply(contact, request);
         return ContactResponse.from(contactRepository.save(contact));
     }
@@ -71,7 +75,7 @@ public class ContactService {
     }
 
     private Contact findOrThrow(Long id) {
-        return contactRepository.findById(id)
+        return contactRepository.findByIdAndOwnerId(id, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + id));
     }
 
@@ -90,7 +94,10 @@ public class ContactService {
 
         Set<Category> categories = new HashSet<>();
         if (request.categoryIds() != null && !request.categoryIds().isEmpty()) {
-            categories.addAll(categoryRepository.findAllById(request.categoryIds()));
+            categories.addAll(categoryRepository.findByIdInAndOwnerId(request.categoryIds(), currentUser.id()));
+            if (categories.size() != new HashSet<>(request.categoryIds()).size()) {
+                throw new com.careerpilot.common.BadRequestException("One or more categories were not found");
+            }
         }
         contact.setCategories(categories);
     }

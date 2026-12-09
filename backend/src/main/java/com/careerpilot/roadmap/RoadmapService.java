@@ -64,6 +64,7 @@ public class RoadmapService {
     private final RoadmapRepository roadmapRepository;
     private final RoadmapTaskRepository roadmapTaskRepository;
     private final ProfileService profileService;
+    private final com.careerpilot.common.CurrentUser currentUser;
     private final ResumeRepository resumeRepository;
     private final ProfileSnapshotBuilder profileSnapshotBuilder;
     private final SkillRepository skillRepository;
@@ -79,6 +80,7 @@ public class RoadmapService {
             RoadmapRepository roadmapRepository,
             RoadmapTaskRepository roadmapTaskRepository,
             ProfileService profileService,
+            com.careerpilot.common.CurrentUser currentUser,
             ResumeRepository resumeRepository,
             ProfileSnapshotBuilder profileSnapshotBuilder,
             SkillRepository skillRepository,
@@ -92,6 +94,7 @@ public class RoadmapService {
         this.roadmapRepository = roadmapRepository;
         this.roadmapTaskRepository = roadmapTaskRepository;
         this.profileService = profileService;
+        this.currentUser = currentUser;
         this.resumeRepository = resumeRepository;
         this.profileSnapshotBuilder = profileSnapshotBuilder;
         this.skillRepository = skillRepository;
@@ -336,7 +339,7 @@ public class RoadmapService {
     private String buildCacheKey(
             String targetRole, String model, String promptVersion, String profileVersionHash,
             List<Long> sourceIds, String demandSummary) {
-        return sha256(targetRole + "|" + model + "|" + promptVersion + "|" + profileVersionHash + "|"
+        return sha256(currentUser.id() + "|" + targetRole + "|" + model + "|" + promptVersion + "|" + profileVersionHash + "|"
                 + HORIZON_MONTHS + "|" + joinIds(sourceIds) + "|" + sha256(demandSummary));
     }
 

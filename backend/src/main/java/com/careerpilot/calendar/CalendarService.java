@@ -60,7 +60,9 @@ public class CalendarService {
     private final FollowUpService followUpService;
     private final SkillRepository skillRepository;
     private final RoadmapTaskRepository roadmapTaskRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
     private final ActiveRoadmapProvider activeRoadmapProvider;
+    private final com.careerpilot.profile.ProfileService profileService;
     private final Clock clock;
 
     public CalendarService(
@@ -73,7 +75,11 @@ public class CalendarService {
             SkillRepository skillRepository,
             RoadmapTaskRepository roadmapTaskRepository,
             ActiveRoadmapProvider activeRoadmapProvider,
+            com.careerpilot.common.CurrentUser currentUser,
+            com.careerpilot.profile.ProfileService profileService,
             Clock clock) {
+        this.currentUser = currentUser;
+        this.profileService = profileService;
         this.calendarEventRepository = calendarEventRepository;
         this.jobPostingRepository = jobPostingRepository;
         this.applicationRepository = applicationRepository;
@@ -140,7 +146,7 @@ public class CalendarService {
             .thenComparing(CalendarEntry::id);
 
     private List<CalendarEntry> manualEntries(LocalDate from, LocalDate to) {
-        return calendarEventRepository.findBetween(from, to).stream()
+        return calendarEventRepository.findBetween(currentUser.id(), from, to).stream()
                 .map(e -> new CalendarEntry(
                         "manual-" + e.getId(),
                         Source.MANUAL,
@@ -166,7 +172,7 @@ public class CalendarService {
     }
 
     private List<CalendarEntry> deadlineEntries(LocalDate from, LocalDate to) {
-        List<JobPosting> postings = jobPostingRepository.findByDeadlineBetweenOrderByDeadlineAscIdAsc(from, to);
+        List<JobPosting> postings = jobPostingRepository.findByOwnerIdAndDeadlineBetweenOrderByDeadlineAscIdAsc(currentUser.id(), from, to);
         if (postings.isEmpty()) {
             return List.of();
         }
@@ -191,7 +197,7 @@ public class CalendarService {
         Instant start = from.atStartOfDay(zone()).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(zone()).toInstant();
         List<CalendarEntry> entries = new ArrayList<>();
-        for (StatusEvent event : statusEventRepository.findInterviewsScheduledBetween(start, end)) {
+        for (StatusEvent event : statusEventRepository.findInterviewsScheduledBetween(currentUser.id(), start, end)) {
             ZonedDateTime local = event.getScheduledAt().atZone(zone());
             JobPosting job = event.getApplication().getJobPosting();
             entries.add(new CalendarEntry(
@@ -227,7 +233,8 @@ public class CalendarService {
 
     private List<CalendarEntry> learningEntries(LocalDate from, LocalDate to) {
         List<CalendarEntry> entries = new ArrayList<>();
-        for (Skill skill : skillRepository.findByTargetDateBetweenOrderByTargetDateAscIdAsc(from, to)) {
+        Long profileId = profileService.findProfile().map(com.careerpilot.profile.UserProfile::getId).orElse(-1L);
+        for (Skill skill : skillRepository.findByUserProfileIdAndLearningGoalActiveTrueAndTargetDateBetweenOrderByTargetDateAscIdAsc(profileId, from, to)) {
             entries.add(new CalendarEntry(
                     "skill-" + skill.getId(),
                     Source.AUTOMATIC,
@@ -285,6 +292,7 @@ public class CalendarService {
     @Transactional
     public CalendarEventResponse create(CalendarEventRequest request) {
         CalendarEvent event = new CalendarEvent();
+        event.setOwnerId(currentUser.id());
         apply(event, request);
         CalendarEvent saved = calendarEventRepository.save(event);
         return CalendarEventResponse.from(saved);
@@ -303,7 +311,7 @@ public class CalendarService {
     }
 
     private CalendarEvent findOrThrow(Long id) {
-        return calendarEventRepository.findDetailedById(id)
+        return calendarEventRepository.findDetailedById(id, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Calendar event not found: " + id));
     }
 
@@ -314,9 +322,9 @@ public class CalendarService {
         LocalTime time = request.time();
         event.setEventTime(time);
         event.setNotes(request.description());
-        event.setJobPosting(request.jobPostingId() == null ? null : jobPostingRepository.findById(request.jobPostingId())
+        event.setJobPosting(request.jobPostingId() == null ? null : jobPostingRepository.findByIdAndOwnerId(request.jobPostingId(), currentUser.id())
                 .orElseThrow(() -> new BadRequestException("Job posting not found: " + request.jobPostingId())));
-        event.setContact(request.contactId() == null ? null : contactRepository.findById(request.contactId())
+        event.setContact(request.contactId() == null ? null : contactRepository.findByIdAndOwnerId(request.contactId(), currentUser.id())
                 .orElseThrow(() -> new BadRequestException("Contact not found: " + request.contactId())));
     }
 }

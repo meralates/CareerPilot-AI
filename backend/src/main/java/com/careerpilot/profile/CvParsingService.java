@@ -35,9 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CvParsingService {
 
+    /** Tam bir CV'nin yapılandırılmış JSON çıktısı varsayılan 2000 token'a sığmayabilir. */
+    private static final int CV_PARSING_MAX_OUTPUT_TOKENS = 4000;
+
     private final ResumeRepository resumeRepository;
     private final ResumeParseResultRepository parseResultRepository;
     private final ProfileService profileService;
+    private final com.careerpilot.common.CurrentUser currentUser;
     private final OpenRouterClient openRouterClient;
     private final OpenRouterProperties openRouterProperties;
     private final CvParsingPromptV1 promptTemplate;
@@ -54,6 +58,7 @@ public class CvParsingService {
             ResumeRepository resumeRepository,
             ResumeParseResultRepository parseResultRepository,
             ProfileService profileService,
+            com.careerpilot.common.CurrentUser currentUser,
             OpenRouterClient openRouterClient,
             OpenRouterProperties openRouterProperties,
             CvParsingPromptV1 promptTemplate,
@@ -68,6 +73,7 @@ public class CvParsingService {
         this.resumeRepository = resumeRepository;
         this.parseResultRepository = parseResultRepository;
         this.profileService = profileService;
+        this.currentUser = currentUser;
         this.openRouterClient = openRouterClient;
         this.openRouterProperties = openRouterProperties;
         this.promptTemplate = promptTemplate;
@@ -81,7 +87,9 @@ public class CvParsingService {
         this.languageService = languageService;
     }
 
-    @Transactional
+    // noRollbackFor: AI hatasında FAILED kaydı (hata nedeni) commit edilmeli; aksi halde istisna
+    // transaction'ı geri alır ve başarısız deneme hiç saklanmaz (Sprint 5 bulgusu).
+    @Transactional(noRollbackFor = AiException.class)
     public ResumeParseResultResponse parse(Long resumeId, boolean force) {
         Resume resume = findOwnedResume(resumeId);
         String extractedText = resume.getExtractedText();
@@ -106,7 +114,8 @@ public class CvParsingService {
                 promptTemplate.id(),
                 promptVersion,
                 promptTemplate.renderSystemPrompt(),
-                promptTemplate.renderUserPrompt(Map.of("cvText", redactedText)));
+                promptTemplate.renderUserPrompt(Map.of("cvText", redactedText)),
+                CV_PARSING_MAX_OUTPUT_TOKENS);
 
         AiCompletionResult completion;
         try {
@@ -220,7 +229,7 @@ public class CvParsingService {
     }
 
     private String buildCacheKey(Long resumeId, String model, String promptVersion, String extractedText) {
-        return sha256(resumeId + "|" + model + "|" + promptVersion + "|" + sha256(extractedText));
+        return sha256(currentUser.id() + "|" + resumeId + "|" + model + "|" + promptVersion + "|" + sha256(extractedText));
     }
 
     private String sha256(String input) {

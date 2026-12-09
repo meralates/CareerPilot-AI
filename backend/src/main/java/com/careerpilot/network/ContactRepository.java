@@ -9,19 +9,21 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
 
     @Query("""
             SELECT c FROM Contact c
-            WHERE (:search IS NULL
+            WHERE c.ownerId = :ownerId AND (:search IS NULL
                    OR LOWER(c.fullName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))
                    OR LOWER(c.company) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
             ORDER BY c.fullName ASC
             """)
-    List<Contact> search(@Param("search") String search);
+    List<Contact> search(@Param("ownerId") Long ownerId, @Param("search") String search);
 
-    List<Contact> findByCompanyIgnoreCaseOrderByFullNameAsc(String company);
+    List<Contact> findByOwnerIdAndCompanyIgnoreCaseOrderByFullNameAsc(Long ownerId, String company);
+
+    java.util.Optional<Contact> findByIdAndOwnerId(Long id, Long ownerId);
 
     @Query("""
             SELECT c FROM Contact c JOIN c.categories cat
-            WHERE cat.id = :categoryId
+            WHERE cat.id = :categoryId AND c.ownerId = :ownerId
             ORDER BY c.fullName ASC
             """)
-    List<Contact> findByCategoryId(@Param("categoryId") Long categoryId);
+    List<Contact> findByCategoryId(@Param("ownerId") Long ownerId, @Param("categoryId") Long categoryId);
 }

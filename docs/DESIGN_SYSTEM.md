@@ -133,3 +133,6 @@ Bu revizyon yalnızca **görsel/stil** katmanını kapsar. Değiştirilmeyenler:
 | `--color-chart-5` | `#a5674f` | Beşinci seri (kil), Application deadline |
 
 Erişilebilirlik: renk tek başına anlam taşımaz — etkinlik türleri her zaman metin etiketi + ikonla, grafikler eksen etiketi + `role="img"` açıklamasıyla birlikte sunulur. Takvimde "Personal event" `muted-foreground` noktasıyla gösterilir.
+
+## Sprint 5 notları
+Yeni ekranlar yalnızca mevcut token sınıflarını kullanır (ham renk yok). Profil Overview: beyaz kartlar + `text-xs uppercase tracking-wide text-muted-foreground` bölüm başlıkları; avatar `bg-secondary text-secondary-foreground`; boş durumlar bir açıklama + ilgili sayfaya aksiyon bağlantısı içerir. Geliştirici/sprint açıklamaları arayüzde yer almaz.

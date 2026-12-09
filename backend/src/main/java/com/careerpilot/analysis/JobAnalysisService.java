@@ -49,6 +49,7 @@ public class JobAnalysisService {
     private final RequirementRepository requirementRepository;
     private final ResumeRepository resumeRepository;
     private final ProfileService profileService;
+    private final com.careerpilot.common.CurrentUser currentUser;
     private final ProfileSnapshotBuilder profileSnapshotBuilder;
     private final OpenRouterClient openRouterClient;
     private final OpenRouterProperties openRouterProperties;
@@ -61,6 +62,7 @@ public class JobAnalysisService {
             RequirementRepository requirementRepository,
             ResumeRepository resumeRepository,
             ProfileService profileService,
+            com.careerpilot.common.CurrentUser currentUser,
             ProfileSnapshotBuilder profileSnapshotBuilder,
             OpenRouterClient openRouterClient,
             OpenRouterProperties openRouterProperties,
@@ -71,6 +73,7 @@ public class JobAnalysisService {
         this.requirementRepository = requirementRepository;
         this.resumeRepository = resumeRepository;
         this.profileService = profileService;
+        this.currentUser = currentUser;
         this.profileSnapshotBuilder = profileSnapshotBuilder;
         this.openRouterClient = openRouterClient;
         this.openRouterProperties = openRouterProperties;
@@ -323,7 +326,7 @@ public class JobAnalysisService {
     }
 
     private JobPosting findJobPosting(Long jobPostingId) {
-        return jobPostingRepository.findById(jobPostingId)
+        return jobPostingRepository.findByIdAndOwnerId(jobPostingId, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Job posting not found: " + jobPostingId));
     }
 
@@ -356,7 +359,7 @@ public class JobAnalysisService {
     }
 
     private String buildCacheKey(JobPosting jobPosting, String model, String promptVersion, String profileVersionHash) {
-        return sha256(jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
+        return sha256(currentUser.id() + "|" + jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
                 + sha256(jobPosting.getFullText()) + "|" + profileVersionHash);
     }
 

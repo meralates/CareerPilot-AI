@@ -11,15 +11,15 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, Lo
     @Query("""
             SELECT e FROM CalendarEvent e
             LEFT JOIN FETCH e.jobPosting LEFT JOIN FETCH e.contact
-            WHERE e.eventDate BETWEEN :from AND :to
+            WHERE e.ownerId = :ownerId AND e.eventDate BETWEEN :from AND :to
             ORDER BY e.eventDate ASC, e.eventTime ASC, e.id ASC
             """)
-    List<CalendarEvent> findBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<CalendarEvent> findBetween(@Param("ownerId") Long ownerId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query("""
             SELECT e FROM CalendarEvent e
             LEFT JOIN FETCH e.jobPosting LEFT JOIN FETCH e.contact
-            WHERE e.id = :id
+            WHERE e.id = :id AND e.ownerId = :ownerId
             """)
-    java.util.Optional<CalendarEvent> findDetailedById(@Param("id") Long id);
+    java.util.Optional<CalendarEvent> findDetailedById(@Param("id") Long id, @Param("ownerId") Long ownerId);
 }

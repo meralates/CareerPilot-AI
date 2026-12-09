@@ -11,6 +11,7 @@ import InsightsPage from '@/pages/InsightsPage'
 import JobDetailPage from '@/pages/JobDetailPage'
 import JobManagementPage from '@/pages/JobManagementPage'
 import LoginPage from '@/pages/LoginPage'
+import RegisterPage from '@/pages/RegisterPage'
 import NetworkHubPage from '@/pages/NetworkHubPage'
 import ProfilePage from '@/pages/ProfilePage'
 import SettingsPage from '@/pages/SettingsPage'
@@ -22,6 +23,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
             <Route
               path="/"
               element={

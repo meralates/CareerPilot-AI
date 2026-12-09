@@ -20,9 +20,12 @@ public class ApplicationInsightsService {
     private final ApplicationRepository applicationRepository;
     private final StatusEventRepository statusEventRepository;
     private final Clock clock;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
     public ApplicationInsightsService(
-            ApplicationRepository applicationRepository, StatusEventRepository statusEventRepository, Clock clock) {
+            ApplicationRepository applicationRepository, StatusEventRepository statusEventRepository, Clock clock,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.applicationRepository = applicationRepository;
         this.statusEventRepository = statusEventRepository;
         this.clock = clock;
@@ -30,7 +33,7 @@ public class ApplicationInsightsService {
 
     @Transactional(readOnly = true)
     public InsightsResponse calculate(InsightsFilter filter) {
-        List<Application> applications = applicationRepository.findAllSubmitted();
+        List<Application> applications = applicationRepository.findAllSubmitted(currentUser.id());
         Map<Long, List<StatusEvent>> eventsByApplication = applications.isEmpty()
                 ? Map.of()
                 : statusEventRepository

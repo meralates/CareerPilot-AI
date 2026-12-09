@@ -12,24 +12,25 @@ public class InteractionService {
 
     private final InteractionRepository interactionRepository;
     private final ContactRepository contactRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
-    public InteractionService(InteractionRepository interactionRepository, ContactRepository contactRepository) {
+    public InteractionService(InteractionRepository interactionRepository, ContactRepository contactRepository,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.interactionRepository = interactionRepository;
         this.contactRepository = contactRepository;
     }
 
     @Transactional(readOnly = true)
     public List<InteractionResponse> list(Long contactId) {
-        return interactionRepository.findByContactIdOrderByInteractionDateDesc(contactId).stream()
+        return interactionRepository.findByContactIdOrderByInteractionDateDesc(requireContact(contactId).getId()).stream()
                 .map(InteractionResponse::from)
                 .toList();
     }
 
     @Transactional
     public InteractionResponse create(Long contactId, InteractionRequest request) {
-        Contact contact = contactRepository
-                .findById(contactId)
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        Contact contact = requireContact(contactId);
         Interaction interaction = new Interaction();
         interaction.setContact(contact);
         apply(interaction, request);
@@ -48,7 +49,13 @@ public class InteractionService {
         interactionRepository.delete(findOwned(contactId, id));
     }
 
+    private Contact requireContact(Long contactId) {
+        return contactRepository.findByIdAndOwnerId(contactId, currentUser.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+    }
+
     private Interaction findOwned(Long contactId, Long id) {
+        requireContact(contactId);
         return interactionRepository
                 .findById(id)
                 .filter(interaction -> interaction.getContact().getId().equals(contactId))

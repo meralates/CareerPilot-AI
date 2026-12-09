@@ -39,5 +39,6 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(TestCurrentUserConfig.class)
 public @interface NonTransactionalIntegrationTest {
 }

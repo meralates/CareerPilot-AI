@@ -15,10 +15,11 @@ public interface JobAnalysisRepository extends JpaRepository<JobAnalysis, Long> 
     /** Dashboard "recent analyses": ilan tek sorguda gelir. */
     @org.springframework.data.jpa.repository.Query("""
             SELECT a FROM JobAnalysis a JOIN FETCH a.jobPosting
-            WHERE a.status = :status
+            WHERE a.status = :status AND a.jobPosting.ownerId = :ownerId
             ORDER BY a.createdAt DESC, a.id DESC
             """)
     List<JobAnalysis> findRecentWithJob(
+            @org.springframework.data.repository.query.Param("ownerId") Long ownerId,
             @org.springframework.data.repository.query.Param("status") AnalysisStatus status,
             org.springframework.data.domain.Pageable pageable);
 }

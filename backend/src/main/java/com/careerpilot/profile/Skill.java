@@ -47,6 +47,18 @@ public class Skill extends BaseEntity {
     @Column(name = "target_date")
     private LocalDate targetDate;
 
+    /** true ise bu yetkinlik için kullanıcı açıkça bir öğrenme hedefi oluşturmuştur (V8). */
+    @Column(name = "is_learning_goal", nullable = false)
+    private boolean learningGoalActive;
+
+    public boolean isLearningGoalActive() {
+        return learningGoalActive;
+    }
+
+    public void setLearningGoalActive(boolean learningGoalActive) {
+        this.learningGoalActive = learningGoalActive;
+    }
+
     public UserProfile getUserProfile() {
         return userProfile;
     }

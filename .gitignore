@@ -31,3 +31,6 @@ npm-debug.log*
 
 # --- Docker ---
 docker-compose.override.yml
+
+# Veritabanı yedekleri gerçek kişisel veri içerir — asla repoya girmez.
+backups/

@@ -15,8 +15,11 @@ public class JobPostingContactsService {
 
     private final JobPostingService jobPostingService;
     private final ContactRepository contactRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
-    public JobPostingContactsService(JobPostingService jobPostingService, ContactRepository contactRepository) {
+    public JobPostingContactsService(JobPostingService jobPostingService, ContactRepository contactRepository,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.jobPostingService = jobPostingService;
         this.contactRepository = contactRepository;
     }
@@ -24,7 +27,7 @@ public class JobPostingContactsService {
     @Transactional(readOnly = true)
     public List<ContactResponse> findContactsAtSameCompany(Long jobPostingId) {
         JobPosting jobPosting = jobPostingService.findOrThrow(jobPostingId);
-        return contactRepository.findByCompanyIgnoreCaseOrderByFullNameAsc(jobPosting.getCompany()).stream()
+        return contactRepository.findByOwnerIdAndCompanyIgnoreCaseOrderByFullNameAsc(currentUser.id(), jobPosting.getCompany()).stream()
                 .map(ContactResponse::from)
                 .toList();
     }

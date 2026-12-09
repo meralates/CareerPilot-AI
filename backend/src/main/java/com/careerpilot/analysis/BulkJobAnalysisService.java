@@ -42,7 +42,11 @@ public class BulkJobAnalysisService {
     private final JobPostingRepository jobPostingRepository;
     private final JobAnalysisService jobAnalysisService;
 
-    public BulkJobAnalysisService(JobPostingRepository jobPostingRepository, JobAnalysisService jobAnalysisService) {
+    private final com.careerpilot.common.CurrentUser currentUser;
+
+    public BulkJobAnalysisService(JobPostingRepository jobPostingRepository, JobAnalysisService jobAnalysisService,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.jobPostingRepository = jobPostingRepository;
         this.jobAnalysisService = jobAnalysisService;
     }
@@ -54,7 +58,7 @@ public class BulkJobAnalysisService {
     @Transactional
     public List<JobPostingAnalysisStatus> candidates(String search, String seniority) {
         List<JobPosting> postings = jobPostingRepository
-                .search(blankToNull(search), blankToNull(seniority), (WorkMode) null,
+                .search(currentUser.id(), blankToNull(search), blankToNull(seniority), (WorkMode) null,
                         Pageable.unpaged(Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent();
         return postings.stream().map(this::toStatus).toList();
@@ -79,7 +83,7 @@ public class BulkJobAnalysisService {
     @Transactional
     public BulkJobAnalysisResponse analyze(List<Long> jobPostingIds) {
         List<Long> distinctIds = jobPostingIds.stream().distinct().toList();
-        List<JobPosting> postings = jobPostingRepository.findAllById(distinctIds).stream()
+        List<JobPosting> postings = jobPostingRepository.findByIdInAndOwnerId(distinctIds, currentUser.id()).stream()
                 .sorted(Comparator.comparing(JobPosting::getId))
                 .toList();
 

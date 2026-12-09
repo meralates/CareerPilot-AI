@@ -299,3 +299,21 @@ Toplam: **45 + 8 = 53 REST uç noktası** (dashboard 1, calendar 7, insights 1, 
 ## Planlanan uç noktalar
 
 Sprint 4 sonrası planlanan yeni modül uç noktası yoktur; kalan işler `docs/PROJECT_STATUS.md` "Bilinen gap'ler" bölümündedir.
+
+## Sprint 5'te eklenen/değişen uç noktalar
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| PUT | `/api/profile` | Ek alanlar: `email, phone, location, linkedinUrl, githubUrl, websiteUrl, professionalSummary` (URL'ler http(s) olmalı). Yanıt: `generatedSummary` (AI'sız, veriden üretilir), `hasPhoto` |
+| GET / POST / DELETE | `/api/profile/photo` | Fotoğraf (yetkili). POST `multipart` `file`: yalnızca JPEG/PNG (içerik imzası doğrulanır), ≤ 2 MB; aksi 400 |
+| POST | `/api/profile/export/cv` | Gövde: `{sections?, projectIds?, includePhoto?}`; yanıt `.docx` (tek sütun, ATS dostu). AI çağrısı yok; Master/Application CV'ye dokunmaz |
+| POST | `/api/skills` , PUT `/api/skills/{id}` | Yalnızca envanter alanları (`name, category, currentLevel, notes`). Öğrenme alanları verilirse (eski format) kayıt öğrenme hedefi olur; PUT öğrenme hedefine dokunmaz |
+| PUT / DELETE | `/api/skills/{id}/learning-goal` | Öğrenme hedefi oluştur/güncelle (`targetLevel, learningStatus, learningObjective, targetDate, resources`) / kaldır (yetkinlik ve seviyesi korunur) |
+| POST | `/api/skills/import?preview=` | `targetLevel`/`learningStatus` artık opsiyonel. Yanıta `duplicates[]` eklendi (mevcut kayıt korunur, mevcut ve dosyadaki seviye/kategori gösterilir). `SkillResponse.learningGoalActive` eklendi |
+| POST | `/api/resumes/{id}/parse` | CV parse çıktı bütçesi 4000 token; `finish_reason=length` açık hata mesajı verir; AI hatasında FAILED kaydı artık saklanır |
+
+## Auth (Sprint 5, ADR-0006)
+- `POST /api/auth/register` (herkese açık) `{firstName,lastName,email,password}` → 201 `{token,tokenType,expiresInSeconds,user}`; 409 e-posta zaten kayıtlı; 400 doğrulama (parola ≥ 8, harf + rakam).
+- `POST /api/auth/login` `{email,password}` → 200 aynı yanıt; 401 `Incorrect email or password` (bilinmeyen e-posta ile yanlış parola aynı mesaj); 429 dakikada 10 deneme aşımı (`app.security.auth-attempts-per-minute`).
+- `GET /api/auth/me` → oturumdaki kullanıcı. JWT subject = kullanıcı id'si.
+- Tüm diğer uç noktalar yalnızca oturumdaki kullanıcının kayıtlarını görür; başkasının kaydı **404** döner (var olup olmadığı sızdırılmaz).

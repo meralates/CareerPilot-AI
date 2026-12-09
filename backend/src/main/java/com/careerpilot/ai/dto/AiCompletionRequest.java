@@ -10,5 +10,12 @@ public record AiCompletionRequest(
         String promptId,
         String promptVersion,
         String systemPrompt,
-        String userPrompt) {
+        String userPrompt,
+        Integer maxOutputTokens) {
+
+    /** Varsayılan çıktı token bütçesiyle (OPENROUTER_MAX_OUTPUT_TOKENS) istek. */
+    public AiCompletionRequest(
+            String module, String promptId, String promptVersion, String systemPrompt, String userPrompt) {
+        this(module, promptId, promptVersion, systemPrompt, userPrompt, null);
+    }
 }

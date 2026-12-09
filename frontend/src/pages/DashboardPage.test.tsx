@@ -2,10 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dashboardApi } from '@/api/dashboard'
+import { profileApi } from '@/api/profile'
 import type { DashboardData } from '@/api/types'
 import DashboardPage from './DashboardPage'
 
 vi.mock('@/api/dashboard', () => ({ dashboardApi: { get: vi.fn() } }))
+vi.mock('@/api/profile', () => ({ profileApi: { get: vi.fn() } }))
 
 const EMPTY: DashboardData = {
   overview: {
@@ -34,18 +36,24 @@ function renderPage() {
 }
 
 describe('DashboardPage', () => {
-  beforeEach(() => vi.resetAllMocks())
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.mocked(profileApi.get).mockResolvedValue({ fullName: 'Ada Byron' } as never)
+  })
 
   it('shows a loading state, then an honest empty state without fake numbers', async () => {
     vi.mocked(dashboardApi.get).mockResolvedValue(EMPTY)
     renderPage()
     expect(screen.getByText(/Loading your dashboard/)).toBeInTheDocument()
 
-    expect(await screen.findByText(/Nothing to show yet/)).toBeInTheDocument()
-    expect(screen.getByText('No applications yet.')).toBeInTheDocument()
-    expect(screen.getByText('No interviews scheduled.')).toBeInTheDocument()
-    // Öğrenme ilerlemesi veri yokken uydurulmaz
-    expect(screen.getByText('Learning progress').parentElement).toHaveTextContent('—')
+    expect(await screen.findByText(/fills in from your real activity/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome back, Ada' })).toBeInTheDocument()
+    expect(screen.getByText('Add your first job application.')).toBeInTheDocument()
+    expect(screen.getByText('No interviews scheduled yet.')).toBeInTheDocument()
+    expect(screen.getByText('Create your first learning goal.')).toBeInTheDocument()
+    // Gerçekten sıfır kayıt: metrikler 0 gösterir, "—" ile gizlenmez
+    expect(screen.getByText('Active Learning Goals').parentElement).toHaveTextContent('0')
+    expect(screen.getByText('Roadmap Progress').parentElement).toHaveTextContent('0%')
     expect(screen.queryByText('Next up')).not.toBeInTheDocument()
   })
 
@@ -73,9 +81,9 @@ describe('DashboardPage', () => {
     renderPage()
 
     expect(await screen.findByText('Staff Engineer', { selector: 'span' })).toBeInTheDocument()
-    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.getByText('Active Applications').parentElement).toHaveTextContent('5')
     expect(screen.getByText('33%')).toBeInTheDocument()
-    expect(screen.getByText('1 of 3 roadmap tasks done')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3 tasks done')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Roadmap progress' })).toHaveAttribute('aria-valuenow', '33')
     expect(screen.getByRole('link', { name: 'Ada LovelaceX' })).toHaveAttribute('href', '/network/4')
     expect(screen.getByText('Overdue')).toBeInTheDocument()

@@ -1,0 +1,13 @@
+[
+  {
+    "name": "TypeScript",
+    "category": "Language",
+    "currentLevel": 2,
+    "notes": "Optional free-text note"
+  },
+  {
+    "name": "Docker",
+    "category": "DevOps",
+    "currentLevel": 3
+  }
+]

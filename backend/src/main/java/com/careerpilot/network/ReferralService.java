@@ -13,23 +13,25 @@ public class ReferralService {
     private final ReferralRepository referralRepository;
     private final ContactRepository contactRepository;
 
-    public ReferralService(ReferralRepository referralRepository, ContactRepository contactRepository) {
+    private final com.careerpilot.common.CurrentUser currentUser;
+
+    public ReferralService(ReferralRepository referralRepository, ContactRepository contactRepository,
+            com.careerpilot.common.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.referralRepository = referralRepository;
         this.contactRepository = contactRepository;
     }
 
     @Transactional(readOnly = true)
     public List<ReferralResponse> list(Long contactId) {
-        return referralRepository.findByContactIdOrderByCreatedAtDesc(contactId).stream()
+        return referralRepository.findByContactIdOrderByCreatedAtDesc(requireContact(contactId).getId()).stream()
                 .map(ReferralResponse::from)
                 .toList();
     }
 
     @Transactional
     public ReferralResponse create(Long contactId, ReferralRequest request) {
-        Contact contact = contactRepository
-                .findById(contactId)
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        Contact contact = requireContact(contactId);
         Referral referral = new Referral();
         referral.setContact(contact);
         apply(referral, request);
@@ -48,7 +50,13 @@ public class ReferralService {
         referralRepository.delete(findOwned(contactId, id));
     }
 
+    private Contact requireContact(Long contactId) {
+        return contactRepository.findByIdAndOwnerId(contactId, currentUser.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+    }
+
     private Referral findOwned(Long contactId, Long id) {
+        requireContact(contactId);
         return referralRepository
                 .findById(id)
                 .filter(referral -> referral.getContact().getId().equals(contactId))

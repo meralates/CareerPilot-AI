@@ -11,20 +11,23 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
     List<Application> findByJobPostingIdOrderByCreatedAtDesc(Long jobPostingId);
 
-    List<Application> findAllByOrderByCreatedAtDesc();
+    @Query("SELECT a FROM Application a WHERE a.jobPosting.ownerId = :ownerId ORDER BY a.createdAt DESC")
+    List<Application> findAllOwned(@Param("ownerId") Long ownerId);
 
     Optional<Application> findByIdAndJobPostingId(Long id, Long jobPostingId);
 
+    Optional<Application> findByIdAndJobPostingOwnerId(Long id, Long ownerId);
+
     /** Gerçek başvurular: SAVED (henüz başvurulmamış) kayıtlar hariç; ilan tek sorguda gelir (N+1 yok). */
-    @Query("SELECT a FROM Application a JOIN FETCH a.jobPosting WHERE a.status <> com.careerpilot.job.ApplicationStatus.SAVED")
-    List<Application> findAllSubmitted();
+    @Query("SELECT a FROM Application a JOIN FETCH a.jobPosting WHERE a.jobPosting.ownerId = :ownerId AND a.status <> com.careerpilot.job.ApplicationStatus.SAVED")
+    List<Application> findAllSubmitted(@Param("ownerId") Long ownerId);
 
     @Query("""
             SELECT a FROM Application a JOIN FETCH a.jobPosting
-            WHERE a.status <> com.careerpilot.job.ApplicationStatus.SAVED
+            WHERE a.jobPosting.ownerId = :ownerId AND a.status <> com.careerpilot.job.ApplicationStatus.SAVED
             ORDER BY a.createdAt DESC, a.id DESC
             """)
-    List<Application> findRecentSubmitted(Pageable pageable);
+    List<Application> findRecentSubmitted(@Param("ownerId") Long ownerId, Pageable pageable);
 
     @Query("""
             SELECT DISTINCT a.jobPosting.id FROM Application a
@@ -32,7 +35,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
             """)
     List<Long> findSubmittedJobPostingIds(@Param("jobIds") Collection<Long> jobIds);
 
-    long countByStatusNot(ApplicationStatus status);
+    long countByJobPostingOwnerIdAndStatusNot(Long ownerId, ApplicationStatus status);
 
-    long countByStatusIn(Collection<ApplicationStatus> statuses);
+    long countByJobPostingOwnerIdAndStatusIn(Long ownerId, Collection<ApplicationStatus> statuses);
 }

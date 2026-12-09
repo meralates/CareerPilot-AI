@@ -2,6 +2,7 @@ import { AlertCircle, CalendarDays, Gauge, Plus, Sparkles, Target, UserPlus } fr
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dashboardApi } from '@/api/dashboard'
+import { profileApi } from '@/api/profile'
 import type { DashboardData } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
@@ -14,10 +15,15 @@ import { formatIsoDate } from '@/lib/istanbul'
 const QUICK_ACTIONS = [
   { label: 'Add Job', to: '/jobs', icon: Plus },
   { label: 'Add Contact', to: '/network', icon: UserPlus },
-  { label: 'Update Skills', to: '/profile', icon: Sparkles },
+  { label: 'Update Skills', to: '/development', icon: Sparkles },
   { label: 'View Career Roadmap', to: '/development', icon: Target },
   { label: 'View Calendar', to: '/calendar', icon: CalendarDays },
 ]
+
+function greeting(fullName: string | null): string {
+  const first = fullName?.trim().split(/\s+/)[0]
+  return first ? `Welcome back, ${first}` : 'Welcome back'
+}
 
 function StatTile({ label, value, hint, to }: { label: string; value: string; hint?: string; to: string }) {
   return (
@@ -74,11 +80,19 @@ function nextActions(data: DashboardData): { key: string; text: string; to: stri
   return actions
 }
 
-function PageShell({ children, careerGoal }: { children: React.ReactNode; careerGoal?: string | null }) {
+function PageShell({
+  children,
+  fullName = null,
+  careerGoal,
+}: {
+  children: React.ReactNode
+  fullName?: string | null
+  careerGoal?: string | null
+}) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
+        <h1 className="text-2xl font-semibold text-foreground">{greeting(fullName)}</h1>
         {careerGoal !== undefined && (
           <p className="text-sm text-muted-foreground">
             {careerGoal ? (
@@ -87,7 +101,7 @@ function PageShell({ children, careerGoal }: { children: React.ReactNode; career
               </>
             ) : (
               <>
-                Set a career goal in <Link to="/profile" className="text-primary hover:underline">My Profile</Link> to personalise this page.
+                Add your target position in <Link to="/profile" className="text-primary hover:underline">My Profile</Link> to personalise this page.
               </>
             )}
           </p>
@@ -102,8 +116,14 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [fullName, setFullName] = useState<string | null>(null)
 
   useEffect(() => {
+    // The greeting is cosmetic: a profile failure must not break the dashboard (and never fakes data).
+    profileApi
+      .get()
+      .then((profile) => setFullName(profile.fullName))
+      .catch(() => setFullName(null))
     dashboardApi
       .get()
       .then(setData)
@@ -111,10 +131,10 @@ export default function DashboardPage() {
       .finally(() => setIsLoading(false))
   }, [])
 
-  if (isLoading) return <PageShell><LoadingState label="Loading your dashboard…" /></PageShell>
+  if (isLoading) return <PageShell fullName={fullName}><LoadingState label="Loading your dashboard…" /></PageShell>
   if (error || !data) {
     return (
-      <PageShell>
+      <PageShell fullName={fullName}>
       <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
         <AlertCircle className="h-4 w-4" />
         {error ?? 'Failed to load the dashboard.'}
@@ -135,7 +155,7 @@ export default function DashboardPage() {
     data.recentAnalyses.length === 0
 
   return (
-    <PageShell careerGoal={data.careerGoal}>
+    <PageShell fullName={fullName} careerGoal={data.careerGoal}>
       <div className="flex flex-wrap gap-2">
         {QUICK_ACTIONS.map(({ label, to, icon: Icon }) => (
           <Link key={label} to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
@@ -146,17 +166,22 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatTile label="Total applications" value={String(overview.totalApplications)} to="/insights" />
-        <StatTile label="Active applications" value={String(overview.activeApplications)} to="/jobs" />
-        <StatTile label="Upcoming interviews" value={String(overview.upcomingInterviews)} to="/calendar" />
-        <StatTile label="Pending follow-ups" value={String(overview.pendingFollowUps)} to="/network" />
+        <StatTile label="Active Applications" value={String(overview.activeApplications)} to="/jobs" />
+        <StatTile label="Upcoming Interviews" value={String(overview.upcomingInterviews)} to="/calendar" />
+        <StatTile label="Network Follow-ups" value={String(overview.pendingFollowUps)} to="/network" />
         <StatTile
-          label="Learning progress"
-          value={learning.percent === null ? '—' : `${learning.percent}%`}
+          label="Active Learning Goals"
+          value={String(learning.inProgressGoals)}
+          hint={learning.inProgressGoals === 0 ? 'No active goals' : undefined}
+          to="/development"
+        />
+        <StatTile
+          label="Roadmap Progress"
+          value={`${learning.percent ?? 0}%`}
           hint={
             learning.tasksTotal > 0
-              ? `${learning.tasksDone} of ${learning.tasksTotal} roadmap tasks done`
-              : `${learning.inProgressGoals} goal${learning.inProgressGoals === 1 ? '' : 's'} in progress`
+              ? `${learning.tasksDone} of ${learning.tasksTotal} tasks done`
+              : 'No roadmap tasks yet'
           }
           to="/development"
         />
@@ -165,7 +190,7 @@ export default function DashboardPage() {
       {isBrandNew && (
         <div className="flex items-start gap-3 rounded-lg border border-secondary bg-accent p-5 text-sm text-accent-foreground">
           <Gauge className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Nothing to show yet. Add a job or a contact and your dashboard will fill in from your real activity.</p>
+          <p>Your dashboard fills in from your real activity. Start by adding your first job application or contact.</p>
         </div>
       )}
 
@@ -185,7 +210,7 @@ export default function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title="Recent applications" to="/jobs" empty="No applications yet." isEmpty={data.recentApplications.length === 0}>
+        <SectionCard title="Recent Applications" to="/jobs" empty="Add your first job application." emptyAction={{ label: 'Add a job', to: '/jobs' }} isEmpty={data.recentApplications.length === 0}>
           <ul className="divide-y divide-border">
             {data.recentApplications.map((a) => (
               <li key={a.applicationId} className="flex items-center justify-between gap-3 py-2">
@@ -199,7 +224,7 @@ export default function DashboardPage() {
           </ul>
         </SectionCard>
 
-        <SectionCard title="Upcoming deadlines" to="/calendar" linkLabel="Calendar" empty="No open deadlines." isEmpty={data.upcomingDeadlines.length === 0}>
+        <SectionCard title="Upcoming Deadlines" to="/calendar" linkLabel="Calendar" empty="No upcoming deadlines." emptyAction={{ label: 'Add a job with a deadline', to: '/jobs' }} isEmpty={data.upcomingDeadlines.length === 0}>
           <ul className="divide-y divide-border">
             {data.upcomingDeadlines.map((d) => (
               <li key={d.jobPostingId} className="flex items-center justify-between gap-3 py-2">
@@ -218,7 +243,7 @@ export default function DashboardPage() {
           </ul>
         </SectionCard>
 
-        <SectionCard title="Upcoming interviews" to="/calendar" linkLabel="Calendar" empty="No interviews scheduled." isEmpty={data.upcomingInterviews.length === 0}>
+        <SectionCard title="Upcoming Interviews" to="/calendar" linkLabel="Calendar" empty="No interviews scheduled yet." emptyAction={{ label: 'Open job management', to: '/jobs' }} isEmpty={data.upcomingInterviews.length === 0}>
           <ul className="divide-y divide-border">
             {data.upcomingInterviews.map((i, index) => (
               <li key={`${i.applicationId}-${index}`} className="flex items-center justify-between gap-3 py-2">
@@ -234,7 +259,7 @@ export default function DashboardPage() {
           </ul>
         </SectionCard>
 
-        <SectionCard title="Network follow-ups" to="/network" empty="No follow-ups pending." isEmpty={data.followUps.length === 0}>
+        <SectionCard title="Network follow-ups" to="/network" empty="No follow-ups pending." emptyAction={{ label: 'Add a contact', to: '/network' }} isEmpty={data.followUps.length === 0}>
           <ul className="divide-y divide-border">
             {data.followUps.map((f) => (
               <li key={f.contactId} className="flex items-center justify-between gap-3 py-2">
@@ -255,7 +280,7 @@ export default function DashboardPage() {
           </ul>
         </SectionCard>
 
-        <SectionCard title="Learning goals in progress" to="/development" empty="No learning goals in progress." isEmpty={data.learningGoals.length === 0}>
+        <SectionCard title="Active learning goals" to="/development" empty="Create your first learning goal." emptyAction={{ label: 'Open career development', to: '/development' }} isEmpty={data.learningGoals.length === 0}>
           <ul className="divide-y divide-border">
             {data.learningGoals.map((g) => (
               <li key={g.skillId} className="py-2 text-sm">
@@ -273,10 +298,10 @@ export default function DashboardPage() {
         </SectionCard>
 
         <SectionCard
-          title="Career roadmap"
+          title="Career Development Progress"
           to="/development"
           linkLabel="Open"
-          empty="No roadmap yet. Generate one in Career Development."
+          empty="No roadmap yet." emptyAction={{ label: 'Generate a career roadmap', to: '/development' }}
           isEmpty={!data.roadmap}
         >
           {data.roadmap && (
@@ -300,7 +325,7 @@ export default function DashboardPage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Recent AI analyses" to="/jobs" empty="No analyses yet." isEmpty={data.recentAnalyses.length === 0}>
+        <SectionCard title="Recent AI Analysis" to="/jobs" empty="No job analyses yet." emptyAction={{ label: 'Analyze a job posting', to: '/jobs' }} isEmpty={data.recentAnalyses.length === 0}>
           <ul className="divide-y divide-border">
             {data.recentAnalyses.map((a) => (
               <li key={a.analysisId} className="flex items-center justify-between gap-3 py-2">

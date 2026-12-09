@@ -1,15 +1,31 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { apiFetch, clearStoredToken, getStoredToken, setStoredToken } from '@/lib/apiClient'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { apiFetch, clearStoredToken, getStoredToken, setStoredToken, UNAUTHORIZED_EVENT } from '@/lib/apiClient'
 
-interface LoginResponse {
+export interface AuthUser {
+  id: number
+  email: string
+  firstName: string
+  lastName: string
+}
+
+interface AuthResponse {
   token: string
   tokenType: string
   expiresInSeconds: number
+  user: AuthUser
+}
+
+export interface RegisterInput {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
 }
 
 interface AuthContextValue {
   isAuthenticated: boolean
-  login: (username: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
   logout: () => void
 }
 
@@ -18,10 +34,25 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(() => getStoredToken() !== null)
 
-  async function login(username: string, password: string) {
-    const response = await apiFetch<LoginResponse>('/api/auth/login', {
+  useEffect(() => {
+    const onUnauthorized = () => setIsAuthenticated(false)
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+  }, [])
+
+  async function login(email: string, password: string) {
+    const response = await apiFetch<AuthResponse>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ email, password }),
+    })
+    setStoredToken(response.token)
+    setIsAuthenticated(true)
+  }
+
+  async function register(input: RegisterInput) {
+    const response = await apiFetch<AuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
     })
     setStoredToken(response.token)
     setIsAuthenticated(true)
@@ -33,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   )

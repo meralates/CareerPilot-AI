@@ -19,7 +19,7 @@ describe('App', () => {
 
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Welcome back/ })).toBeInTheDocument()
     expect(screen.getByText('Network Hub')).toBeInTheDocument()
   })
 })

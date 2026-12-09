@@ -12,15 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class JobPostingService {
 
     private final JobPostingRepository jobPostingRepository;
+    private final com.careerpilot.common.CurrentUser currentUser;
 
-    public JobPostingService(JobPostingRepository jobPostingRepository) {
+    public JobPostingService(JobPostingRepository jobPostingRepository, com.careerpilot.common.CurrentUser currentUser) {
         this.jobPostingRepository = jobPostingRepository;
+        this.currentUser = currentUser;
     }
 
     @Transactional(readOnly = true)
     public PagedResponse<JobPostingResponse> search(String search, String seniority, WorkMode workMode, Pageable pageable) {
         return PagedResponse.of(
-                jobPostingRepository.search(blankToNull(search), blankToNull(seniority), workMode, pageable)
+                jobPostingRepository.search(currentUser.id(), blankToNull(search), blankToNull(seniority), workMode, pageable)
                         .map(JobPostingResponse::from));
     }
 
@@ -31,13 +33,14 @@ public class JobPostingService {
 
     @Transactional(readOnly = true)
     public JobPosting findOrThrow(Long id) {
-        return jobPostingRepository.findById(id)
+        return jobPostingRepository.findByIdAndOwnerId(id, currentUser.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Job posting not found: " + id));
     }
 
     @Transactional
     public JobPostingResponse create(JobPostingRequest request) {
         JobPosting jobPosting = new JobPosting();
+        jobPosting.setOwnerId(currentUser.id());
         apply(jobPosting, request);
         return JobPostingResponse.from(jobPostingRepository.save(jobPosting));
     }

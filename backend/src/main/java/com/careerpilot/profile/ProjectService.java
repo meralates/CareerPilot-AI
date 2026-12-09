@@ -75,7 +75,9 @@ public class ProjectService {
 
         Set<Skill> relatedSkills = new HashSet<>();
         if (request.relatedSkillIds() != null && !request.relatedSkillIds().isEmpty()) {
-            relatedSkills.addAll(skillRepository.findAllById(request.relatedSkillIds()));
+            relatedSkills.addAll(skillRepository.findAllById(request.relatedSkillIds()).stream()
+                    .filter(skill -> skill.getUserProfile().getId().equals(profileService.getOrCreateProfile().getId()))
+                    .toList());
         }
         project.setRelatedSkills(relatedSkills);
     }
