@@ -110,6 +110,22 @@ class TechnicalScoreCalculatorTest {
         assertThat(result.educationEligibility()).isNull();
     }
 
+    /** Sprint 3E kapanış kontrolü: tercih edilen (PREFERRED) bir deneyim koşulu hiçbir zaman
+     * zorunlu bir başvuru engeli gibi sunulmamalı — yalnızca MANDATORY koşullar eligibility'ye
+     * katılır (bkz. {@code mandatoryEligibility}'nin filtresi). */
+    @Test
+    void preferredExperienceRequirementNeverActsAsAMandatoryEligibilityBlocker() {
+        List<Requirement> requirements = List.of(
+                requirement(RequirementCategory.EXPERIENCE, RequirementImportance.MANDATORY, RequirementMatchStatus.MET),
+                requirement(RequirementCategory.EXPERIENCE, RequirementImportance.PREFERRED, RequirementMatchStatus.MISSING));
+
+        ScoringResult result = TechnicalScoreCalculator.calculate(requirements);
+
+        // The MANDATORY experience requirement is satisfied; a separate PREFERRED (nice-to-have)
+        // experience requirement that is missing must never downgrade eligibility from MET.
+        assertThat(result.experienceEligibility()).isEqualTo(RequirementMatchStatus.MET);
+    }
+
     @Test
     void worstMandatoryStatusWinsWhenACategoryHasMultipleMandatoryRequirements() {
         List<Requirement> requirements = List.of(

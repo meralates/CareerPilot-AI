@@ -2,6 +2,7 @@ package com.careerpilot.profile;
 
 import com.careerpilot.profile.dto.ProfileResponse;
 import com.careerpilot.profile.dto.ProfileUpdateRequest;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +19,13 @@ public class ProfileService {
         this.userProfileRepository = userProfileRepository;
     }
 
+    Optional<UserProfile> findProfile() {
+        return userProfileRepository.findAll().stream().findFirst();
+    }
+
     @Transactional
     public UserProfile getOrCreateProfile() {
-        return userProfileRepository.findAll().stream()
-                .findFirst()
+        return findProfile()
                 .orElseGet(() -> {
                     UserProfile profile = new UserProfile();
                     profile.setFullName("");

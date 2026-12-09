@@ -43,6 +43,12 @@ public class JobAnalysisPromptV1 implements PromptTemplate {
             - "minimumLevel" carries an explicitly stated minimum (e.g. "5+ years", "B2", "Bachelor's \
               degree") verbatim or closely paraphrased. If the posting does NOT state a level/years for \
               this requirement, this MUST be null — never guess or estimate one.
+            - A specific named technology, tool, language, or platform (e.g. "Java", "Kubernetes", "AWS") \
+              mentioned anywhere in the posting MUST ALWAYS be extracted as its own SKILL requirement, \
+              even when it is also mentioned inside an EXPERIENCE requirement's description. For example, \
+              "5+ years of Java backend experience" must produce BOTH an EXPERIENCE requirement about the \
+              years AND a separate SKILL requirement named "Java" — never fold a named technology into an \
+              EXPERIENCE description as a substitute for extracting it as its own SKILL requirement.
 
             Step 2 — Profile matching (using the candidate profile summary provided below):
             - "matchStatus" = "MET" when the profile summary clearly shows this requirement is satisfied \
@@ -74,7 +80,11 @@ public class JobAnalysisPromptV1 implements PromptTemplate {
 
     @Override
     public String version() {
-        return "v1";
+        // Sprint 3E'de prompt metni, yeniden analiz tutarsızlığını azaltmak için değişti (bkz.
+        // docs/CHALLENGES.md) — sınıf adı "V1" (ilk uygulama dosyası) olarak kalır, ama cache key
+        // zaten bu string'i kullandığı için (bkz. JobAnalysisService.buildCacheKey) var olan
+        // önbelleklenmiş analizlerin eski prompt'la karışmaması için sürüm "v2"ye yükseltildi.
+        return "v2";
     }
 
     @Override

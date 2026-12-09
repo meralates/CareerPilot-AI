@@ -56,3 +56,4 @@ openrouter:
   max-input-tokens: ${OPENROUTER_MAX_INPUT_TOKENS:4000}
   max-output-tokens: ${OPENROUTER_MAX_OUTPUT_TOKENS:2000}
   rate-limit-per-minute: ${OPENROUTER_RATE_LIMIT_PER_MINUTE:10}
+  temperature: ${OPENROUTER_TEMPERATURE:0.2}

@@ -49,6 +49,8 @@ Geliştirme hedefi: **10 Aralık 2026**. Ödev teslimi: **12 Aralık 2026, 12:00
 - **UI / Tasarım kimliği**: **"Sage & Sand"** — 2026-12-07'de kesinleşti (bkz. [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)). Koyu orman yeşili (#34483E) sidebar, kum beji (#F6F4ED) içerik arka planı, beyaz kartlar, sage green birincil aksiyon rengi. Merkezi token sistemi `frontend/src/index.css`'de tanımlıdır — **bileşenlerde ham hex/renk değeri kullanılmaz**, yalnızca token sınıfları (`bg-primary`, `text-foreground`, `bg-sidebar-accent` vb.). **Sprint 2 ve sonrasında geliştirilecek her modül bu tasarım sistemini kullanmak zorundadır**; yeni bir renk/stil ihtiyacı doğarsa önce `docs/DESIGN_SYSTEM.md` ve `index.css` güncellenir.
 - **PDF**: PDFBox ile metin çıkarma; OCR kapsam dışı, okunamayan PDF için manuel giriş.
 - **OpenRouter model seçimi**: Kullanıcı tarafından 2026-12-08'de `.env` üzerinden belirlendi (`OPENROUTER_MODEL` — değer kaynak kodda/dokümanlarda sabitlenmez, yalnızca ortam değişkeninde tutulur). Sprint 3A kapanışında kurgusal bir CV ile 3 gerçek API çağrısı yapılarak canlı doğrulandı: yapılandırılmış JSON (`response_format`/`structured_outputs`) desteği teyit edildi, toplam ~3272 token ve ~$0.003 maliyet ölçüldü (bkz. `docs/sprint-reports/sprint-03a.md` "Kapanış geçişi"). Token bütçesi için ek bir üst sınır kararı alınmadı; mevcut `OPENROUTER_MAX_INPUT_TOKENS`/`MAX_OUTPUT_TOKENS` (varsayılan 4000/2000) tek kullanıcılı ölçek için yeterli kabul edildi.
+- **JVM varsayılan yerel ayarı**: Sprint 3E'de (2026-12-08) `CareerPilotBackendApplication`'a eklenen bir static initializer blokla `Locale.US`'e sabitlendi — önceden Sprint 3D kapanışında "tek bir özelliğin kapsamını aşan bir karar" olduğu için bilerek ertelenmişti (bkz. `docs/CHALLENGES.md`). Bu, Bean Validation'ın yerleşik mesajlarının (ör. `@NotEmpty`) JVM'in çalıştığı makineye göre Türkçeleşmesini önler; arayüz dili İngilizce olduğu için bu bir uygulama-geneli karardı.
+- **AI model parametresi (`temperature`)**: Sprint 3E'de `OpenRouterProperties.temperature` (varsayılan **0.2**, `OPENROUTER_TEMPERATURE` ile override edilebilir) eklendi — tüm AI özellikleri için geçerlidir (merkezi `OpenRouterClientImpl`). Re-analysis tutarlılığını artırmak içindir; LLM çıktısının deterministik olduğunu garanti ETMEZ.
 
 ## Veri modeli kuralları
 
@@ -77,6 +79,13 @@ com.careerpilot.ai        — OpenRouter client, prompt template, şema doğrula
 ```
 
 Bağımlılık yönü tek taraflı: `analysis`/`roadmap`/`profile` → `ai`; `roadmap` → `analysis` (Bulk Job Analysis özetini ve `ProfileSnapshotBuilder`'ı yeniden kullanmak için, Sprint 3D); `calendar`/`insights` → `job`/`network`/`roadmap` (salt okunur). Döngüsel bağımlılık yok.
+
+## Test altyapısı (backend)
+
+İki meta-anotasyon vardır, amaca göre seçilir:
+
+- **`@IntegrationTest`** (varsayılan, çoğu test): `@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("test")` + sınıf seviyesinde `@Transactional` (otomatik rollback). Hızlı ve izole, ama tüm test metodu TEK bir fiziksel transaction/Hibernate oturumu paylaştığı için bazı hata sınıflarını (readOnly ihlali, iç istisnanın rollback-only işaretlemesi, Set'in oturumlar arası sırası) **yapısal olarak hiç yakalayamaz** — gerçek üretimde her HTTP isteği kendi taze transaction'ını açar, bu anotasyon açmaz (bkz. `docs/CHALLENGES.md` #13/#25/#26/#27).
+- **`@NonTransactionalIntegrationTest`** (Sprint 3E, transaction/oturum sınırı davranışının kendisi test edilecekse): aynı kurulum ama `@Transactional` YOK — her `mockMvc` çağrısı gerçek bir istekte olduğu gibi kendi transaction'ını/oturumunu açar. Rollback olmadığı için bu anotasyonu kullanan her test sınıfı kendi verisini `@AfterEach`'te elle temizlemelidir (`jobPostingRepository.deleteAll()` + `userProfileRepository.deleteAll()` — CASCADE ile tüm bağımlı tabloları temizler, bkz. V1 migration).
 
 ## Raporlama
 

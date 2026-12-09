@@ -1,5 +1,6 @@
 package com.careerpilot.profile;
 
+import com.careerpilot.profile.dto.SkillImportResult;
 import com.careerpilot.profile.dto.SkillRequest;
 import com.careerpilot.profile.dto.SkillResponse;
 import jakarta.validation.Valid;
@@ -22,8 +23,11 @@ public class SkillController {
 
     private final SkillService skillService;
 
-    public SkillController(SkillService skillService) {
+    private final SkillImportService skillImportService;
+
+    public SkillController(SkillService skillService, SkillImportService skillImportService) {
         this.skillService = skillService;
+        this.skillImportService = skillImportService;
     }
 
     @GetMapping
@@ -38,6 +42,14 @@ public class SkillController {
     public ResponseEntity<SkillResponse> create(@Valid @RequestBody SkillRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(skillService.create(request));
     }
+
+    @PostMapping("/import")
+    public SkillImportResult importSkills(@RequestBody ImportBody body,
+            @RequestParam(defaultValue = "true") boolean preview) {
+        return skillImportService.importSkills(body.json(), preview, body.rows());
+    }
+
+    public record ImportBody(String json, List<Integer> rows) {}
 
     @PutMapping("/{id}")
     public SkillResponse update(@PathVariable Long id, @Valid @RequestBody SkillRequest request) {

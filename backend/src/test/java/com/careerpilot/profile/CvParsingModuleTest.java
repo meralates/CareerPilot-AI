@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -62,7 +64,11 @@ class CvParsingModuleTest {
 
     @BeforeEach
     void createResumeWithExtractedText() throws Exception {
+        // .with(user(...)) regardless of the per-method @WithMockUser/@WithAnonymousUser override —
+        // setup must succeed even for the unauthenticated-access test (same rationale as
+        // JobAnalysisModuleTest/CvOptimizationModuleTest).
         String response = mockMvc.perform(post("/api/resumes/manual")
+                        .with(user("admin").roles("USER"))
                         .contentType("application/json")
                         .content("{\"type\":\"MASTER\",\"extractedText\":\"Jane Doe. MIT graduate. "
                                 + "Backend Engineer at Acme since 2022. Fluent in English.\"}"))
@@ -203,5 +209,16 @@ class CvParsingModuleTest {
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    /** Sprint 3E, task 3: diğer dört AI özelliğinin ({@code JobAnalysisModuleTest},
+     * {@code CvOptimizationModuleTest}, {@code InterviewPreparationModuleTest},
+     * {@code RoadmapModuleTest}) hepsinde var olan "yetkisiz erişim" regresyon testi, CV
+     * Parsing'de eksikti. */
+    @Test
+    @WithAnonymousUser
+    void unauthenticatedRequestsAreRejected() throws Exception {
+        mockMvc.perform(post("/api/resumes/" + resumeId + "/parse")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/resumes/" + resumeId + "/parse/latest")).andExpect(status().isUnauthorized());
     }
 }

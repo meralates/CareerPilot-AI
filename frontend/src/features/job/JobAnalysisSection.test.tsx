@@ -81,6 +81,18 @@ describe('JobAnalysisSection', () => {
     expect(screen.getByText('Re-analyze')).toBeInTheDocument()
   })
 
+  it('shows an unmet mandatory experience requirement explicitly as "Not Met", independent of the technical score', async () => {
+    vi.mocked(jobAnalysisApi.getLatest).mockResolvedValue(baseAnalysis)
+
+    renderSection()
+
+    // experienceEligibility: 'MISSING' must read as an unambiguous eligibility gate, not the
+    // generic per-requirement "MISSING" badge text.
+    expect(await screen.findByText('Not Met')).toBeInTheDocument()
+    // The Technical Match Score is unaffected by this mandatory-experience gate.
+    expect(screen.getByText('66.67%')).toBeInTheDocument()
+  })
+
   it('shows an outdated warning banner when the stored analysis is stale', async () => {
     vi.mocked(jobAnalysisApi.getLatest).mockResolvedValue({ ...baseAnalysis, outdated: true })
 

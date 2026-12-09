@@ -7,6 +7,12 @@ export interface SkillFilters {
   learningStatus?: LearningStatus
 }
 
+export interface SkillImportResult {
+  accepted: { row: number; skill: SkillInput }[]
+  errors: { row: number; field: string; message: string }[]
+  importedCount: number
+}
+
 export const skillApi = {
   list: (filters: SkillFilters = {}) => {
     const params = new URLSearchParams()
@@ -16,6 +22,10 @@ export const skillApi = {
     const query = params.toString()
     return apiFetch<Skill[]>(`/api/skills${query ? `?${query}` : ''}`)
   },
+  importSkills: (json: string, preview: boolean, rows?: number[]) =>
+    apiFetch<SkillImportResult>(`/api/skills/import?preview=${preview}`, {
+      method: 'POST', body: JSON.stringify({ json, rows }),
+    }),
   create: (input: SkillInput) =>
     apiFetch<Skill>('/api/skills', { method: 'POST', body: JSON.stringify(input) }),
   update: (id: number, input: SkillInput) =>

@@ -51,7 +51,21 @@ function matchStatusVariant(status: RequirementMatchStatus): 'success' | 'warnin
 
 function eligibilityLabel(status: RequirementMatchStatus | null): string {
   if (status === null) return 'Not specified in posting'
-  return status
+  // A mandatory requirement in this category (e.g. a minimum years-of-experience bar) must read
+  // unambiguously as "Not Met" here — the generic "MISSING" badge used for individual technical
+  // requirement rows is too easy to miss as a hard eligibility gate.
+  switch (status) {
+    case 'MET':
+      return 'Met'
+    case 'PARTIAL':
+      return 'Partially met'
+    case 'MISSING':
+      return 'Not Met'
+    case 'UNVERIFIED':
+      return 'Unverified'
+    default:
+      return status
+  }
 }
 
 export function JobAnalysisSection({ jobId }: JobAnalysisSectionProps) {
@@ -212,7 +226,7 @@ function EligibilityCard({ label, status }: { label: string; status: Requirement
         <p className="mt-1 text-sm text-muted-foreground">{eligibilityLabel(status)}</p>
       ) : (
         <Badge variant={matchStatusVariant(status)} className="mt-1">
-          {status}
+          {eligibilityLabel(status)}
         </Badge>
       )}
     </div>

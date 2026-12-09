@@ -208,6 +208,20 @@ class BulkJobAnalysisModuleTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /** Arayüz dili İngilizce'dir (bkz. CLAUDE.md) — Spring'in yerleşik {@code @NotEmpty} mesajı
+     * JVM'in varsayılan yerel ayarına göre Türkçeleşebiliyordu (bkz. docs/CHALLENGES.md), bu test
+     * o düzeltmenin (bkz. {@code CareerPilotBackendApplication}'daki static {@code Locale.setDefault})
+     * regresyonunu yakalar. */
+    @Test
+    void validationErrorMessageForEmptyJobPostingIdsIsEnglishNotLocalized() throws Exception {
+        mockMvc.perform(post("/api/bulk-job-analysis")
+                        .with(user("admin").roles("USER"))
+                        .contentType("application/json")
+                        .content("{\"jobPostingIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0]").value("jobPostingIds: must not be empty"));
+    }
+
     @Test
     void candidatesListReportsAnalysisStatusPerPosting() throws Exception {
         Long analyzedJob = createJobPosting("Backend Engineer");

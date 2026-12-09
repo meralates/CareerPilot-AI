@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/apiClient'
 import { useAsyncList } from '@/lib/useAsyncList'
+import SkillImportDialog from './SkillImportDialog'
 
 const LEVEL_LABELS = ['0 · Not Started', '1 · Beginner', '2 · Elementary', '3 · Intermediate', '4 · Advanced', '5 · Expert']
 const LEARNING_STATUSES: LearningStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']
@@ -125,10 +126,13 @@ export default function SkillsTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">Skills & Learning Tracker</h2>
-        <Button size="sm" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add skill
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <SkillImportDialog onImported={reload} />
+          <Button size="sm" onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add skill
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">

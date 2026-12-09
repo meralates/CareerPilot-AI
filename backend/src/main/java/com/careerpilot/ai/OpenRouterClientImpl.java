@@ -108,6 +108,7 @@ public class OpenRouterClientImpl implements OpenRouterClient {
                         Map.of("role", "system", "content", systemPrompt),
                         Map.of("role", "user", "content", userPrompt)),
                 "max_tokens", properties.getMaxOutputTokens(),
+                "temperature", properties.getTemperature(),
                 "response_format", Map.of("type", "json_object"));
 
         return restClient.post()

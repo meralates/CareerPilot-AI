@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -62,6 +63,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleNoResourceFound(NoResourceFoundException ex) {
         ApiError body = ApiError.of(HttpStatus.NOT_FOUND.value(), "Not Found", "No endpoint matches this request");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    /** İzin verilmeyen bir HTTP metodu ile erişildiğinde (ör. desteklenmeyen {@code GET
+     * /api/resumes/{id}}) Spring MVC'nin fırlattığı istisna — doğru yanıt 405'tir; bu handler
+     * eklenmeden önce catch-all {@link #handleUnexpected} tarafından yakalanıp hatalı biçimde
+     * 500 olarak dönüyordu (bkz. docs/CHALLENGES.md #23). */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        ApiError body = ApiError.of(HttpStatus.METHOD_NOT_ALLOWED.value(), "Method Not Allowed", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(body);
     }
 
     @ExceptionHandler(Exception.class)

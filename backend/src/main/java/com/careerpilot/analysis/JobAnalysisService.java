@@ -23,7 +23,9 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -209,10 +211,47 @@ public class JobAnalysisService {
     }
 
     private List<Requirement> buildRequirements(JobRequirementExtractionResult validated, JobAnalysis analysis) {
-        return validated.requirements().stream()
+        List<Requirement> requirements = validated.requirements().stream()
                 .map(raw -> toRequirement(raw, analysis))
                 .filter(java.util.Objects::nonNull)
                 .toList();
+        return dedupeTechnicalDuplicates(requirements);
+    }
+
+    /**
+     * Aynı AI yanıtı içinde aynı teknik gereksinimin (SKILL/CERTIFICATION/SOFT_SKILL) birden fazla
+     * kez, farklı büyük/küçük harf veya boşlukla çıkarılması (ör. "Java" iki satırda) çift sayıma
+     * ve yeniden-analiz tutarsızlığına yol açar. {@code TechnologyNormalizer} ile aynı anahtar ve
+     * {@code BulkJobAnalysisService}'teki aynı "en önemli olanı tut" kuralı kullanılarak tek bir
+     * kayda indirgenir. EXPERIENCE/EDUCATION/LANGUAGE bu kuralın dışındadır — karşılaştırılabilir
+     * kısa bir teknoloji adı taşımazlar ve farklı ifadeler genellikle gerçekten farklı koşullardır.
+     */
+    private List<Requirement> dedupeTechnicalDuplicates(List<Requirement> requirements) {
+        List<Requirement> deduped = new ArrayList<>();
+        Map<String, Integer> indexByKey = new LinkedHashMap<>();
+        for (Requirement requirement : requirements) {
+            if (!TechnicalScoreCalculator.TECHNICAL_CATEGORIES.contains(requirement.getCategory())) {
+                deduped.add(requirement);
+                continue;
+            }
+            String key = requirement.getCategory() + "|" + TechnologyNormalizer.normalize(requirement.getName());
+            Integer existingIndex = indexByKey.get(key);
+            if (existingIndex == null) {
+                indexByKey.put(key, deduped.size());
+                deduped.add(requirement);
+            } else if (importanceRank(requirement.getImportance()) < importanceRank(deduped.get(existingIndex).getImportance())) {
+                deduped.set(existingIndex, requirement);
+            }
+        }
+        return deduped;
+    }
+
+    private int importanceRank(RequirementImportance importance) {
+        return switch (importance) {
+            case MANDATORY -> 0;
+            case PREFERRED -> 1;
+            case UNSPECIFIED -> 2;
+        };
     }
 
     private Requirement toRequirement(RawJobRequirementItem raw, JobAnalysis analysis) {

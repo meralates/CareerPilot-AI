@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.careerpilot.IntegrationTest;
+import com.careerpilot.ai.AiTimeoutException;
 import com.careerpilot.ai.OpenRouterClient;
 import com.careerpilot.ai.dto.AiCompletionResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,6 +50,23 @@ class JobAnalysisModuleTest {
                   "importance": "MANDATORY", "minimumLevel": "3 years",
                   "sourceEvidence": "At least 3 years of backend experience required",
                   "matchStatus": "MISSING", "userEvidence": null }
+              ]
+            }
+            """;
+
+    // Sprint 3E, task 1a: an AI response that (inconsistently) extracts "Java" twice, with
+    // different casing/spacing and different importance, within the SAME response.
+    private static final String DUPLICATE_SKILL_DIFFERENT_CASING = """
+            {
+              "requirements": [
+                { "category": "SKILL", "name": "Java", "description": "Backend development in Java",
+                  "importance": "PREFERRED", "minimumLevel": null,
+                  "sourceEvidence": "Java is a plus",
+                  "matchStatus": "MET", "userEvidence": "5 years of Java experience at Acme" },
+                { "category": "SKILL", "name": " JAVA ", "description": "Core backend language",
+                  "importance": "MANDATORY", "minimumLevel": null,
+                  "sourceEvidence": "Java required",
+                  "matchStatus": "MET", "userEvidence": "5 years of Java experience at Acme" }
               ]
             }
             """;
@@ -160,6 +178,20 @@ class JobAnalysisModuleTest {
     }
 
     @Test
+    void duplicateTechnicalRequirementsWithDifferentCasingInOneResponseAreDedupedToOne() throws Exception {
+        when(openRouterClient.complete(any())).thenReturn(
+                new AiCompletionResult(DUPLICATE_SKILL_DIFFERENT_CASING, 100, 50, "test-model"));
+
+        mockMvc.perform(post("/api/jobs/" + jobId + "/analysis"))
+                .andExpect(status().isOk())
+                // "Java" and " JAVA " must collapse into a single requirement, keeping the
+                // higher-importance (MANDATORY) duplicate — the same precedence rule
+                // BulkJobAnalysisService already applies across postings.
+                .andExpect(jsonPath("$.requirements.length()").value(1))
+                .andExpect(jsonPath("$.requirements[0].importance").value("MANDATORY"));
+    }
+
+    @Test
     void malformedJsonFromAiIsPersistedAsFailedAndReturns502() throws Exception {
         when(openRouterClient.complete(any())).thenReturn(new AiCompletionResult("not valid json", 50, 0, "test-model"));
 
@@ -172,6 +204,25 @@ class JobAnalysisModuleTest {
                 .satisfies(analysis -> assertThat(analysis.getStatus()).isEqualTo(AnalysisStatus.FAILED));
         assertThat(requirementRepository.findByJobAnalysisIdOrderByIdAsc(
                 jobAnalysisRepository.findByJobPostingIdOrderByCreatedAtDesc(jobId).get(0).getId())).isEmpty();
+    }
+
+    /** Sprint 3E, task 3: {@code malformedJsonFromAiIsPersistedAsFailedAndReturns502} yalnızca
+     * {@code extractionValidator.parseAndValidate()}'in attığı ikinci catch bloğunu kapsar — bu
+     * test, {@code openRouterClient.complete()}'in kendisinin fırlattığı (ör. zaman aşımı) BİRİNCİ
+     * catch bloğunun da FAILED durumunu doğru kaydettiğini doğrular. HTTP durum kodu eşlemesi
+     * (504) merkezi {@code AiExceptionHandler}'da zaten {@code CvParsingModuleTest} ile kanıtlıdır
+     * — burada asıl eklenen, bu modülün KENDİ {@code persistFailure}'ının da çalıştığıdır. */
+    @Test
+    void aiTimeoutBeforeAnyCompletionIsPersistedAsFailedAndReturns504() throws Exception {
+        when(openRouterClient.complete(any())).thenThrow(new AiTimeoutException(new RuntimeException("boom")));
+
+        mockMvc.perform(post("/api/jobs/" + jobId + "/analysis"))
+                .andExpect(status().isGatewayTimeout());
+
+        assertThat(jobAnalysisRepository.findByJobPostingIdOrderByCreatedAtDesc(jobId))
+                .hasSize(1)
+                .first()
+                .satisfies(analysis -> assertThat(analysis.getStatus()).isEqualTo(AnalysisStatus.FAILED));
     }
 
     @Test

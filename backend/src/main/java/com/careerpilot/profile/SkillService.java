@@ -43,12 +43,16 @@ public class SkillService {
 
     @Transactional
     public SkillResponse create(SkillRequest request) {
+        return toResponse(saveNew(profileService.getOrCreateProfile(), request));
+    }
+
+    Skill saveNew(UserProfile profile, SkillRequest request) {
         Skill skill = new Skill();
-        skill.setUserProfile(profileService.getOrCreateProfile());
+        skill.setUserProfile(profile);
         apply(skill, request);
         Skill saved = skillRepository.save(skill);
         replaceResources(saved, request.resources());
-        return toResponse(saved);
+        return saved;
     }
 
     @Transactional

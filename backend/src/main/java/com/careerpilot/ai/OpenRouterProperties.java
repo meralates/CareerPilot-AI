@@ -18,6 +18,10 @@ public class OpenRouterProperties {
     private int maxInputTokens = 4000;
     private int maxOutputTokens = 2000;
     private int rateLimitPerMinute = 10;
+    // Düşük (ama sıfır olmayan) bir değer, çıkarma/eşleştirme görevlerinde run-to-run
+    // tutarlılığını artırır — ancak sağlayıcı tarafındaki örnekleme/donanım farkları nedeniyle
+    // LLM çıktısının tamamen deterministik olduğu ASLA iddia edilmez (bkz. docs/CHALLENGES.md).
+    private double temperature = 0.2;
 
     public boolean isConfigured() {
         return !apiKey.isBlank() && !model.isBlank();
@@ -85,5 +89,13 @@ public class OpenRouterProperties {
 
     public void setRateLimitPerMinute(int rateLimitPerMinute) {
         this.rateLimitPerMinute = rateLimitPerMinute;
+    }
+
+    public double getTemperature() {
+        return temperature;
+    }
+
+    public void setTemperature(double temperature) {
+        this.temperature = temperature;
     }
 }

@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.careerpilot.IntegrationTest;
+import com.careerpilot.ai.AiTimeoutException;
 import com.careerpilot.ai.OpenRouterClient;
 import com.careerpilot.ai.dto.AiCompletionResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -156,6 +157,23 @@ class CvOptimizationModuleTest {
 
         mockMvc.perform(post("/api/jobs/" + jobId + "/cv-optimization?resumeId=" + resumeId))
                 .andExpect(status().isBadGateway());
+
+        assertThat(preparationRepository.findByJobPostingIdAndTypeOrderByCreatedAtDesc(jobId, PreparationType.CV_SUGGESTION))
+                .hasSize(1)
+                .first()
+                .satisfies(preparation -> assertThat(preparation.getStatus()).isEqualTo(AnalysisStatus.FAILED));
+    }
+
+    /** Sprint 3E, task 3: {@code openRouterClient.complete()}'in kendisinin fırlattığı (ör. zaman
+     * aşımı) catch bloğunun da FAILED durumunu doğru kaydettiğini doğrular — bkz.
+     * {@code JobAnalysisModuleTest.aiTimeoutBeforeAnyCompletionIsPersistedAsFailedAndReturns504},
+     * aynı gerekçe. */
+    @Test
+    void aiTimeoutBeforeAnyCompletionIsPersistedAsFailedAndReturns504() throws Exception {
+        when(openRouterClient.complete(any())).thenThrow(new AiTimeoutException(new RuntimeException("boom")));
+
+        mockMvc.perform(post("/api/jobs/" + jobId + "/cv-optimization?resumeId=" + resumeId))
+                .andExpect(status().isGatewayTimeout());
 
         assertThat(preparationRepository.findByJobPostingIdAndTypeOrderByCreatedAtDesc(jobId, PreparationType.CV_SUGGESTION))
                 .hasSize(1)
