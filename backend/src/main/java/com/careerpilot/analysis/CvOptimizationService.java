@@ -59,6 +59,7 @@ public class CvOptimizationService {
     private final CvOptimizationPromptV1 promptTemplate;
     private final CvOptimizationValidator extractionValidator;
     private final ObjectMapper objectMapper;
+    private final com.careerpilot.common.AiPreferences preferences;
 
     public CvOptimizationService(
             JobPostingRepository jobPostingRepository,
@@ -73,7 +74,9 @@ public class CvOptimizationService {
             OpenRouterProperties openRouterProperties,
             CvOptimizationPromptV1 promptTemplate,
             CvOptimizationValidator extractionValidator,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            com.careerpilot.common.AiPreferences preferences) {
+        this.preferences = preferences;
         this.jobPostingRepository = jobPostingRepository;
         this.preparationRepository = preparationRepository;
         this.requirementRepository = requirementRepository;
@@ -105,7 +108,9 @@ public class CvOptimizationService {
         String profileVersionHash = sha256(profileSnapshot);
         JobAnalysis latestAnalysis = findLatestAnalysisOrNull(jobPostingId);
         String gapsSummary = buildGapsSummary(latestAnalysis);
-        String cacheKey = buildCacheKey(jobPosting, applicationResume, model, promptVersion, profileVersionHash, latestAnalysis);
+        String cacheKey = languageKey(
+                buildCacheKey(jobPosting, applicationResume, model, promptVersion, profileVersionHash, latestAnalysis),
+                preferences.language());
 
         if (!force) {
             Optional<Preparation> cached = preparationRepository.findByCacheKeyAndStatus(cacheKey, AnalysisStatus.SUCCESS);
@@ -120,7 +125,7 @@ public class CvOptimizationService {
                 "cv-optimization",
                 promptTemplate.id(),
                 promptVersion,
-                promptTemplate.renderSystemPrompt(),
+                com.careerpilot.ai.prompt.LanguageDirective.apply(promptTemplate.renderSystemPrompt(), preferences.language()),
                 promptTemplate.renderUserPrompt(Map.of(
                         "jobPostingText", redactedJobText,
                         "applicationCvText", redactedCvText,
@@ -196,7 +201,8 @@ public class CvOptimizationService {
         JobAnalysis latestAnalysis = findLatestAnalysisOrNull(jobPosting.getId());
         String currentCacheKey = buildCacheKey(
                 jobPosting, resume, openRouterProperties.getModel(), promptTemplate.version(), profileVersionHash, latestAnalysis);
-        if (!currentCacheKey.equals(latest.getCacheKey())) {
+        if (java.util.Arrays.stream(com.careerpilot.common.AnalysisLanguage.values())
+                .noneMatch(l -> languageKey(currentCacheKey, l).equals(latest.getCacheKey()))) {
             latest.setOutdated(true);
             preparationRepository.save(latest);
         }
@@ -263,9 +269,13 @@ public class CvOptimizationService {
         }
         List<Requirement> requirements = requirementRepository.findByJobAnalysisIdOrderByIdAsc(latestAnalysis.getId());
         StringBuilder sb = new StringBuilder();
+        java.util.Set<Requirement> coveredByAlternative = AlternativeGroups.covered(requirements);
         for (Requirement requirement : requirements) {
             if (requirement.getMatchStatus() != RequirementMatchStatus.MISSING
                     && requirement.getMatchStatus() != RequirementMatchStatus.PARTIAL) {
+                continue;
+            }
+            if (coveredByAlternative.contains(requirement)) { // "A OR B": diğer alternatif karşılıyorsa eksiklik değildir
                 continue;
             }
             sb.append("- [").append(requirement.getCategory()).append("] ")
@@ -338,6 +348,11 @@ public class CvOptimizationService {
 
     private String blankToName(String description, String name) {
         return (description == null || description.isBlank()) ? name : description;
+    }
+
+    /** İngilizce anahtar eski biçimle aynıdır. */
+    private String languageKey(String key, com.careerpilot.common.AnalysisLanguage language) {
+        return language.cacheSuffix().isEmpty() ? key : sha256(key + language.cacheSuffix());
     }
 
     private String sha256(String input) {

@@ -1,13 +1,14 @@
-import { Link2, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Link2, Pencil, Plus, RefreshCw, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { jobApi } from '@/api/job'
 import { opportunitiesApi } from '@/api/opportunities'
 import type { Opportunity } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { OpportunityResult } from '@/features/dashboard/OpportunityResult'
 import { ApiError } from '@/lib/apiClient'
+import { detectInput, isLinkedInUrl, LINKEDIN_MESSAGE } from '@/lib/smartInput'
 
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -20,7 +21,9 @@ function errorMessage(err: unknown): string {
   return 'Something went wrong while analyzing this job.'
 }
 
-/** Dashboard hero: paste a job link (or the description) and get one unified, personalized analysis. */
+const MAX_FIELD_HEIGHT_PX = 200
+
+/** Dashboard hero: one smart field — paste a job link or the full description and get one unified, personalized analysis. */
 export function JobAnalyzer({
   opportunity,
   onOpportunityChange,
@@ -30,35 +33,103 @@ export function JobAnalyzer({
   onOpportunityChange: (opportunity: Opportunity | null) => void
   onAnalyzed?: () => void
 }) {
-  const [url, setUrl] = useState('')
-  const [text, setText] = useState('')
-  const [showText, setShowText] = useState(false)
+  const [value, setValue] = useState('')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [urlFailed, setUrlFailed] = useState(false)
+  const [pasteHint, setPasteHint] = useState(false)
+  const [editing, setEditing] = useState(false)
+  // The input that produced a result, tied to its job so another opened analysis never reuses it.
+  const source = useRef<{ jobId: number; input: string } | null>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
 
-  const shown = opportunity
-  const canSubmit = (url.trim() !== '' || text.trim() !== '') && !isAnalyzing
+  const kind = detectInput(value)
+  const canSubmit = kind !== 'empty' && !isAnalyzing
+  // With a result on screen the posting text is folded away; the user reopens it explicitly.
+  const showForm = !opportunity || editing
+  const resultId = opportunity?.job.id
+  const analyzedAt = opportunity?.meta.analyzedAt
 
-  async function analyze(force = false) {
-    setIsAnalyzing(true)
+  // A new or newly opened result: fold the input and take the user straight to it.
+  useEffect(() => {
+    if (resultId === undefined) return
+    setEditing(false)
     setError(null)
-    setUrlFailed(false)
+    resultRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    resultRef.current?.focus({ preventScroll: true })
+  }, [resultId, analyzedAt])
+
+  // The field grows with its content (up to a limit) so a pasted description stays readable.
+  useEffect(() => {
+    const el = fieldRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_HEIGHT_PX)}px`
+  }, [value, showForm])
+
+  async function analyze(input: string, force = false) {
+    setError(null)
+    setPasteHint(false)
     // A new analysis must never leave the previous result on screen: if it fails, nothing is shown as its result.
     onOpportunityChange(null)
+    if (isLinkedInUrl(input)) {
+      // LinkedIn does not allow automated access: no request is made, the user is asked for the pasted description.
+      setError(LINKEDIN_MESSAGE)
+      setPasteHint(true)
+      fieldRef.current?.focus()
+      return
+    }
+    setIsAnalyzing(true)
     try {
-      onOpportunityChange(await opportunitiesApi.analyze({ url: url.trim(), text: text.trim(), force }))
+      const result = await opportunitiesApi.analyze({ input: input.trim(), force })
+      source.current = { jobId: result.job.id, input }
+      setValue(input)
+      onOpportunityChange(result)
       onAnalyzed?.()
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) {
         // The link could not be read: never guess — ask for the pasted description instead.
-        setUrlFailed(true)
-        setShowText(true)
+        setPasteHint(true)
       }
       setError(errorMessage(err))
     } finally {
       setIsAnalyzing(false)
     }
+  }
+
+  async function sourceInput(jobId: number): Promise<string> {
+    if (source.current?.jobId === jobId) return source.current.input
+    return (await jobApi.get(jobId)).fullText
+  }
+
+  async function withSource(jobId: number, then: (input: string) => void) {
+    try {
+      then(await sourceInput(jobId))
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  function editDescription(jobId: number) {
+    void withSource(jobId, (input) => {
+      setValue(input)
+      setEditing(true)
+    })
+  }
+
+  function reanalyze(jobId: number) {
+    void withSource(jobId, (input) => void analyze(input, true))
+  }
+
+  function analyzeAnother() {
+    source.current = null
+    setValue('')
+    setError(null)
+    setPasteHint(false)
+    setEditing(false)
+    onOpportunityChange(null)
+    // The field is rendered again on the next frame.
+    requestAnimationFrame(() => fieldRef.current?.focus())
   }
 
   return (
@@ -69,52 +140,62 @@ export function JobAnalyzer({
           AI Job Analyzer
         </h2>
         <p className="text-sm text-muted-foreground">
-          Paste a job link. We compare it with your CV, skills, portfolio and network — nothing to fill in.
+          Paste a job link or the full description. We compare it with your CV, skills, portfolio and network — nothing to fill in.
         </p>
       </div>
 
-      <form
+      {opportunity && !editing && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => editDescription(opportunity.job.id)}>
+            <Pencil className="h-4 w-4" />
+            Edit Job Description
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={analyzeAnother}>
+            <Plus className="h-4 w-4" />
+            Analyze Another Job
+          </Button>
+          {!opportunity.meta.rulesOutdated && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => reanalyze(opportunity.job.id)}>
+              <RefreshCw className="h-4 w-4" />
+              Re-analyze
+            </Button>
+          )}
+        </div>
+      )}
+
+      {showForm && <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          if (canSubmit) void analyze(false)
+          if (canSubmit) void analyze(value, false)
         }}
       >
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Job posting URL"
-              type="url"
-              inputMode="url"
-              placeholder="https://… link to a job posting"
-              className="pl-9"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={isAnalyzing}
-            />
-          </div>
+        <Textarea
+          ref={fieldRef}
+          aria-label="Job link or description"
+          rows={2}
+          placeholder="Paste a job posting link or the full job description..."
+          className="resize-none overflow-y-auto"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          disabled={isAnalyzing}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
+            {kind === 'url' && (
+              <>
+                <Link2 className="h-3.5 w-3.5" /> Link detected
+              </>
+            )}
+            {kind === 'text' && `Job description detected (${value.trim().length.toLocaleString()} characters)`}
+            {kind === 'empty' && 'A link or the pasted text both work.'}
+          </p>
           <Button type="submit" disabled={!canSubmit}>
             {isAnalyzing ? <Spinner /> : <Sparkles className="h-4 w-4" />}
             {isAnalyzing ? 'Analyzing…' : 'Analyze Opportunity'}
           </Button>
         </div>
-        {!showText && (
-          <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setShowText(true)}>
-            Or paste the job description instead
-          </button>
-        )}
-        {showText && (
-          <Textarea
-            aria-label="Job description text"
-            rows={7}
-            placeholder="Paste the full job description here…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            disabled={isAnalyzing}
-          />
-        )}
-      </form>
+      </form>}
 
       {isAnalyzing && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -124,20 +205,22 @@ export function JobAnalyzer({
       {error && (
         <div role="alert" className="space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           <p>{error}</p>
-          {urlFailed && <p className="text-foreground">Paste the job description text above and analyze again — no result was created from the link.</p>}
+          {pasteHint && (
+            <p className="text-foreground">
+              Replace the link with the job description text in the box above and analyze again — no result was created from the link.
+            </p>
+          )}
         </div>
       )}
 
-      {shown && (
-        <div className="border-t border-border pt-5">
-          <OpportunityResult key={shown.job.id} opportunity={shown} onChange={onOpportunityChange} />
-          {canSubmit && (
-            <div className="mt-4">
-              <Button variant="outline" size="sm" onClick={() => void analyze(true)}>
-                Re-analyze with current profile
-              </Button>
-            </div>
-          )}
+      {opportunity && (
+        <div ref={resultRef} tabIndex={-1} className="scroll-mt-4 border-t border-border pt-5 outline-none">
+          <OpportunityResult
+            key={opportunity.job.id}
+            opportunity={opportunity}
+            onChange={onOpportunityChange}
+            onReanalyze={() => reanalyze(opportunity.job.id)}
+          />
         </div>
       )}
     </section>

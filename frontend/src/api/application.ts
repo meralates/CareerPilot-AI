@@ -9,6 +9,7 @@ export interface StatusChangeOptions {
 }
 
 export const applicationApi = {
+  list: () => apiFetch<Application[]>('/api/applications'),
   listForJob: (jobPostingId: number) =>
     apiFetch<Application[]>(`/api/applications?jobPostingId=${jobPostingId}`),
   get: (id: number) => apiFetch<Application>(`/api/applications/${id}`),

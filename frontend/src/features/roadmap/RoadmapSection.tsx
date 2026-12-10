@@ -177,7 +177,7 @@ function RoadmapCreateForm({ onCreated }: { onCreated: (id: number) => void }) {
 
   useEffect(() => {
     skillApi.list().then(setSkills).catch(() => undefined)
-    bulkJobAnalysisApi.candidates().then((c) => setJobs(c.filter((j) => j.hasAnalysis))).catch(() => undefined)
+    bulkJobAnalysisApi.candidates().then((c) => setJobs(c.filter((j) => j.hasAnalysis && j.saved !== false))).catch(() => undefined)
   }, [])
 
   const duration = preset === 'custom' ? Number(custom) : Number(preset)

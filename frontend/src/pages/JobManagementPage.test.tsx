@@ -15,6 +15,10 @@ function renderPage() {
   )
 }
 
+vi.mock('@/api/bulkJobAnalysis', () => ({
+  bulkJobAnalysisApi: { candidates: vi.fn().mockResolvedValue([]), analyze: vi.fn() },
+  analysisHistoryApi: { list: vi.fn().mockResolvedValue([]) },
+}))
 vi.mock('@/api/job', () => ({
   jobApi: { search: vi.fn(), create: vi.fn(), remove: vi.fn() },
 }))
@@ -55,5 +59,15 @@ describe('JobManagementPage', () => {
 
     expect(await screen.findByText('Globex')).toBeInTheDocument()
     expect(screen.getByText('Backend Engineer')).toBeInTheDocument()
+  })
+
+  it('offers exactly the three sections and sends new analyses to the Dashboard', async () => {
+    vi.mocked(jobApi.search).mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+
+    renderPage()
+
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Saved Jobs', 'Analysis History', 'Applications'])
+    expect(screen.getByRole('link', { name: /Analyze a new job/ })).toHaveAttribute('href', '/')
+    expect(screen.queryByText(/Smart Import|Bulk Import|Discover/)).not.toBeInTheDocument()
   })
 })

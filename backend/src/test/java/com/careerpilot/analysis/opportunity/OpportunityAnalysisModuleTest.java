@@ -82,9 +82,10 @@ class OpportunityAnalysisModuleTest {
                 .andExpect(jsonPath("$.job.position").value("Backend Engineer (.NET)"))
                 .andExpect(jsonPath("$.saved").value(false))
                 .andExpect(jsonPath("$.tracked").value(false))
-                // deterministic score: mandatory C# MET (2) + mandatory ASP.NET MET (2) + preferred RabbitMQ MISSING (1) = 4/5
-                .andExpect(jsonPath("$.compatibility.technicalScore").value(80.0))
-                .andExpect(jsonPath("$.compatibility.requirements.length()").value(4))
+                // deterministic score: mandatory C# MET (2) + mandatory ASP.NET MET (2) + preferred RabbitMQ MISSING (1)
+                // + Redis (named in the posting, missed by the AI, added by the evidence guard, MET from the profile) (1) = 5/6
+                .andExpect(jsonPath("$.compatibility.technicalScore").value(83.33))
+                .andExpect(jsonPath("$.compatibility.requirements.length()").value(5))
                 // CV strategy: Java-heavy CV vs .NET job
                 .andExpect(jsonPath("$.cvStrategy.needsTailoredCv").value(true))
                 .andExpect(jsonPath("$.cvStrategy.currentCvFocus").value("Java and Spring Boot centred"))
@@ -289,9 +290,9 @@ class OpportunityAnalysisModuleTest {
 
     @Test
     void unreadableUrlReturns422WithPasteHintAndNeverCallsAi_thenPastedTextWorks() throws Exception {
-        when(fetcher.fetch(any())).thenThrow(new JobPageUnreadableException("The site (www.linkedin.com) did not allow reading this page (HTTP 999)."));
+        when(fetcher.fetch(any())).thenThrow(new JobPageUnreadableException("The site (jobs.example.com) did not allow reading this page (HTTP 403)."));
 
-        mockMvc.perform(as(alice, post("/api/opportunities/analyze")).content(body("https://www.linkedin.com/jobs/view/123", null)))
+        mockMvc.perform(as(alice, post("/api/opportunities/analyze")).content(body("https://jobs.example.com/view/123", null)))
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.message").value(containsString("did not allow reading")));
         verify(openRouterClient, never()).complete(any());

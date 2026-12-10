@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { intelligenceApi } from '@/api/intelligence'
+import { jobApi } from '@/api/job'
 import { opportunitiesApi } from '@/api/opportunities'
 import type { CareerRecommendations, Opportunity } from '@/api/types'
 import { ApiError } from '@/lib/apiClient'
@@ -11,12 +12,18 @@ import { JobAnalyzer } from './JobAnalyzer'
 
 vi.mock('@/api/opportunities', () => ({ opportunitiesApi: { analyze: vi.fn(), get: vi.fn(), save: vi.fn(), track: vi.fn() } }))
 vi.mock('@/api/intelligence', () => ({ intelligenceApi: { recommendations: vi.fn(), addLearningGoal: vi.fn() } }))
+vi.mock('@/api/job', () => ({ jobApi: { get: vi.fn() } }))
 vi.mock('@/api/roadmaps', () => ({ roadmapsApi: { createManual: vi.fn() } }))
 
 const OPPORTUNITY: Opportunity = {
   job: { id: 11, company: 'Acme Technologies', position: 'Backend Engineer (.NET)', seniority: 'Mid', location: 'Istanbul', workMode: 'HYBRID', url: null, deadline: null },
   saved: false,
   tracked: false,
+  decision: {
+    recommendation: 'CONSIDER_APPLYING', label: 'Consider Applying', reason: 'Good technical match with one mandatory requirement to address.',
+    mandatory: { total: 3, met: 2, partial: 0, missing: 1, unverified: 0 },
+    strengths: ['C#', 'ASP.NET Core'], concerns: ['Mandatory requirement not covered: Kubernetes'],
+  },
   compatibility: {
     id: 1, jobPostingId: 11, resumeId: 1, status: 'SUCCESS', modelUsed: 'test-model', promptVersion: 'v1', technicalScore: 80, coverageRate: 100,
     experienceEligibility: null, educationEligibility: null, languageEligibility: null, outdated: false, errorMessage: null,
@@ -24,6 +31,8 @@ const OPPORTUNITY: Opportunity = {
     requirements: [
       { id: 1, category: 'SKILL', name: 'C#', description: 'C# required', importance: 'MANDATORY', minimumLevel: null, matchStatus: 'MET', sourceEvidence: 'C# required', userEvidence: 'ASP.NET Core APIs', weight: 2 },
       { id: 2, category: 'SKILL', name: 'RabbitMQ', description: 'Messaging', importance: 'PREFERRED', minimumLevel: null, matchStatus: 'MISSING', sourceEvidence: 'RabbitMQ plus', userEvidence: null, weight: 1 },
+      { id: 3, category: 'SKILL', name: 'Docker', description: 'Docker or Kubernetes', importance: 'MANDATORY', minimumLevel: null, matchStatus: 'MET', sourceEvidence: 'Docker', userEvidence: 'Docker Compose', weight: 2, alternativeGroup: 'containers', evidenceBasis: 'DIRECT', coveredByAlternative: false },
+      { id: 4, category: 'SKILL', name: 'Kubernetes', description: 'Docker or Kubernetes', importance: 'MANDATORY', minimumLevel: null, matchStatus: 'MISSING', sourceEvidence: 'Kubernetes', userEvidence: null, weight: 2, alternativeGroup: 'containers', evidenceBasis: 'NONE', coveredByAlternative: true },
     ],
   },
   assessment: 'Your Java-centred CV undersells your .NET experience.',
@@ -45,9 +54,11 @@ const OPPORTUNITY: Opportunity = {
     { priority: 'LOW', type: 'ADD_LEARNING_GOAL', text: 'Add RabbitMQ to your learning goals.', skill: 'RabbitMQ', contactId: null, alreadyLearningGoal: false },
   ],
   warnings: ['A project was dropped.'],
-  meta: { cached: false, modelUsed: 'test-model', promptVersion: 'v1', inputTokens: 100, outputTokens: 50, latencyMs: 4200, analyzedAt: '2027-01-01T00:00:00Z', outdated: false },
+  meta: { cached: false, modelUsed: 'test-model', promptVersion: 'v1', inputTokens: 100, outputTokens: 50, latencyMs: 4200, analyzedAt: '2027-01-01T00:00:00Z', outdated: false, rulesOutdated: false },
   disclaimer: 'This analysis is not a hiring prediction.',
 }
+
+const decisionReason = OPPORTUNITY.decision.reason
 
 function Harness({ initial = null }: { initial?: Opportunity | null }) {
   const [opportunity, setOpportunity] = useState<Opportunity | null>(initial)
@@ -66,60 +77,128 @@ const user = {
 describe('JobAnalyzer', () => {
   beforeEach(() => vi.resetAllMocks())
 
-  it('analyzes a pasted link and shows every section of the unified result', async () => {
+  it('analyzes a pasted link from the single field and shows a compact decision summary first', async () => {
     vi.mocked(opportunitiesApi.analyze).mockResolvedValue(OPPORTUNITY)
     render(<Harness />)
 
     expect(screen.getByRole('button', { name: /Analyze Opportunity/ })).toBeDisabled()
-    await user.type(screen.getByLabelText('Job posting URL'), 'https://jobs.example.com/1')
+    const field = screen.getByPlaceholderText('Paste a job posting link or the full job description...')
+    expect(screen.getAllByRole('textbox')).toHaveLength(1) // one field only: no separate URL / text inputs
+    await user.type(field, 'https://jobs.example.com/1')
+    expect(screen.getByText('Link detected')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
 
     expect(await screen.findByText('Backend Engineer (.NET)')).toBeInTheDocument()
-    expect(opportunitiesApi.analyze).toHaveBeenCalledWith({ url: 'https://jobs.example.com/1', text: '', force: false })
-    expect(screen.getByText('Compatibility Assessment')).toBeInTheDocument()
-    expect(screen.getByText('80%')).toBeInTheDocument()
-    expect(screen.getByText('Personalized CV Strategy')).toBeInTheDocument()
-    expect(screen.getByText('Prepare a .NET-focused version of your CV.')).toBeInTheDocument()
-    expect(screen.getByText('Tailored CV recommended')).toBeInTheDocument()
-    expect(screen.getByText('Recommended Portfolio Projects')).toBeInTheDocument()
-    expect(screen.getByText('.NET Inventory API')).toBeInTheDocument()
-    expect(screen.getByText('Sam Rivera')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'View Contact' })[0]).toHaveAttribute('href', '/network/5')
-    expect(screen.getByText(/does not guarantee a referral/)).toBeInTheDocument()
-    expect(screen.getByText('Recommended Next Actions')).toBeInTheDocument()
+    expect(opportunitiesApi.analyze).toHaveBeenCalledWith({ input: 'https://jobs.example.com/1', force: false })
+
+    const summary = within(screen.getByTestId('decision-summary'))
+    expect(summary.getByText('Consider Applying')).toBeInTheDocument()
+    expect(summary.getByText('80%')).toBeInTheDocument()
+    expect(summary.getByLabelText('Mandatory requirement status')).toHaveTextContent('2/3')
+    expect(summary.getByText('Your Java-centred CV undersells your .NET experience.')).toBeInTheDocument()
+    expect(summary.getByText('Unmet mandatory requirements')).toBeInTheDocument()
+    expect(summary.getByText('None found.')).toBeInTheDocument() // Kubernetes is covered by Docker
+    expect(summary.queryByText(decisionReason)).not.toBeInTheDocument() // one assessment, not two
+    expect(summary.getByText('Prepare a .NET-focused version of your CV.')).toBeInTheDocument()  // CV strategy visible in the summary
+    expect(summary.getByText('.NET Inventory API')).toBeInTheDocument()                          // portfolio visible in the summary
+    expect(summary.getByRole('link', { name: 'Sam Rivera' })).toHaveAttribute('href', '/network/5') // network visible in the summary
+    expect(summary.getByText(/Reach out to Sam Rivera/)).toBeInTheDocument()                     // top actions
+    expect(summary.getByText(/not a hiring prediction/)).toBeInTheDocument()
     expect(screen.getByText('Analyzed only · not saved')).toBeInTheDocument()
     for (const label of ['Save Opportunity', 'Track Application', 'Optimize CV', 'Prepare for Interview']) {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
+    // the posting text is folded away and the user is taken to the result
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Edit Job Description/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Analyze Another Job/ })).toBeInTheDocument()
+    // technical details are not part of the summary
+    expect(screen.queryByText('test-model')).not.toBeInTheDocument()
+  })
+
+  it('keeps the detailed sections collapsed until opened, and shows each requirement once', async () => {
+    render(<Harness initial={OPPORTUNITY} />)
+    const sections = [
+      'Detailed Compatibility Analysis',
+      'Personalized CV Strategy',
+      'Project Details',
+      'Learning Recommendations',
+      'Analysis Details',
+    ]
+    for (const name of sections) {
+      expect(screen.getByRole('button', { name: new RegExp(name) })).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(screen.queryByRole('heading', { name: /Mandatory requirements/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Detailed Compatibility Analysis/ }))
+    expect(screen.getByRole('button', { name: /Detailed Compatibility Analysis/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: /Mandatory requirements/ })).toBeInTheDocument()
+    expect(screen.getAllByText('C#')).toHaveLength(2) // once as a CV suggestion, once in the detailed list — not per status card
+    expect(screen.getByText('Any one of these is enough')).toBeInTheDocument()
+    expect(screen.getByText('covered by an alternative')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Detailed Compatibility Analysis/ }))
+    expect(screen.queryByRole('heading', { name: /Mandatory requirements/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Analysis Details/ }))
+    expect(screen.getByText('test-model')).toBeInTheDocument()
+  })
+
+  it('shows the LinkedIn access message without any request and lets the user paste the text in the same field', async () => {
+    render(<Harness />)
+    const field = screen.getByLabelText('Job link or description')
+    await user.type(field, 'https://www.linkedin.com/jobs/view/123456789/?trackingId=abc&refId=' + 'x'.repeat(1500))
+    await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'LinkedIn restricts automated access to job postings. Please paste the job description below to continue.',
+    )
+    expect(opportunitiesApi.analyze).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('opportunity-result')).not.toBeInTheDocument()
+
+    // user continues in the SAME field with the pasted text
+    vi.mocked(opportunitiesApi.analyze).mockResolvedValueOnce(OPPORTUNITY)
+    await user.type(field, 'Full pasted job description for the role.')
+    expect(screen.getByText(/Job description detected/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
+    expect(await screen.findByTestId('opportunity-result')).toBeInTheDocument()
+    expect(opportunitiesApi.analyze).toHaveBeenCalledWith({ input: 'Full pasted job description for the role.', force: false })
   })
 
   it('on an unreadable link shows the reason, asks for the pasted text and shows no result', async () => {
-    vi.mocked(opportunitiesApi.analyze).mockRejectedValueOnce(new ApiError(422, 'The site (www.linkedin.com) did not allow reading this page (HTTP 999).'))
+    vi.mocked(opportunitiesApi.analyze).mockRejectedValueOnce(new ApiError(422, 'The site (jobs.example.com) did not allow reading this page (HTTP 403).'))
     render(<Harness />)
-    await user.type(screen.getByLabelText('Job posting URL'), 'https://www.linkedin.com/jobs/view/1')
+    await user.type(screen.getByLabelText('Job link or description'), 'https://jobs.example.com/view/1')
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('did not allow reading this page')
-    expect(screen.getByRole('alert')).toHaveTextContent('Paste the job description text')
-    expect(screen.getByLabelText('Job description text')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Replace the link with the job description text')
     expect(screen.queryByTestId('opportunity-result')).not.toBeInTheDocument()
+  })
 
-    // user continues with pasted text only
-    vi.mocked(opportunitiesApi.analyze).mockResolvedValueOnce(OPPORTUNITY)
-    await user.type(screen.getByLabelText('Job description text'), 'Full pasted job description')
+  it('shows a field-specific validation message instead of a generic one', async () => {
+    vi.mocked(opportunitiesApi.analyze).mockRejectedValueOnce(new ApiError(400, 'input: The input is too long (maximum 30000 characters).'))
+    render(<Harness />)
+    await user.type(screen.getByLabelText('Job link or description'), 'a very long description')
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
-    expect(await screen.findByTestId('opportunity-result')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The input is too long')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('invalid fields')
   })
 
   it('never keeps the previous result on screen when a new analysis fails', async () => {
     vi.mocked(opportunitiesApi.analyze).mockResolvedValueOnce(OPPORTUNITY)
     render(<Harness />)
-    await user.type(screen.getByLabelText('Job posting URL'), 'https://jobs.example.com/1')
+    const field = screen.getByLabelText('Job link or description')
+    await user.type(field, 'https://jobs.example.com/1')
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
     expect(await screen.findByTestId('opportunity-result')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: /Edit Job Description/ }))
+    const reopened = await screen.findByLabelText('Job link or description')
+    expect(reopened).toHaveValue('https://jobs.example.com/1')
+
     vi.mocked(opportunitiesApi.analyze).mockRejectedValueOnce(new ApiError(422, 'This site\'s robots.txt does not allow automated reading of this page.'))
-    await user.type(screen.getByLabelText('Job posting URL'), 'https://other.example.com/2')
+    await user.type(reopened, 'https://other.example.com/2')
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('robots.txt')
@@ -127,10 +206,49 @@ describe('JobAnalyzer', () => {
     expect(screen.queryByText('Backend Engineer (.NET)')).not.toBeInTheDocument()
   })
 
+  it('flags an analysis from earlier rules and offers re-analysis only on click', async () => {
+    const old = { ...OPPORTUNITY, meta: { ...OPPORTUNITY.meta, rulesOutdated: true, promptVersion: 'v1' } }
+    vi.mocked(opportunitiesApi.analyze).mockResolvedValueOnce(old).mockResolvedValueOnce(OPPORTUNITY)
+    render(<Harness />)
+    await user.type(screen.getByLabelText('Job link or description'), 'https://jobs.example.com/1')
+    await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
+
+    expect(await screen.findByText(/created with earlier analysis rules/)).toBeInTheDocument()
+    expect(opportunitiesApi.analyze).toHaveBeenCalledTimes(1)
+    await user.click(screen.getAllByRole('button', { name: /Re-analyze with current profile/ })[0])
+    await waitFor(() => expect(opportunitiesApi.analyze).toHaveBeenCalledTimes(2))
+    expect(opportunitiesApi.analyze).toHaveBeenLastCalledWith({ input: 'https://jobs.example.com/1', force: true })
+    await waitFor(() => expect(screen.queryByText(/created with earlier analysis rules/)).not.toBeInTheDocument())
+  })
+
+  it('re-analyzes and edits an opened analysis with its own posting text, and can start another job', async () => {
+    vi.mocked(jobApi.get).mockResolvedValue({ fullText: 'Stored posting text of this job.' } as never)
+    vi.mocked(opportunitiesApi.analyze).mockResolvedValueOnce(OPPORTUNITY)
+    render(<Harness initial={OPPORTUNITY} />)
+
+    await user.click(screen.getByRole('button', { name: 'Re-analyze' }))
+    await waitFor(() =>
+      expect(opportunitiesApi.analyze).toHaveBeenCalledWith({ input: 'Stored posting text of this job.', force: true }),
+    )
+    expect(jobApi.get).toHaveBeenCalledWith(11)
+
+    await user.click(await screen.findByRole('button', { name: /Analyze Another Job/ }))
+    expect(screen.queryByTestId('opportunity-result')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Job link or description')).toHaveValue('')
+  })
+
+  it('lists an unmet "A or B" mandatory choice once', () => {
+    const requirements = OPPORTUNITY.compatibility.requirements.map((r) =>
+      r.alternativeGroup ? { ...r, matchStatus: 'MISSING' as const, coveredByAlternative: false } : r,
+    )
+    render(<Harness initial={{ ...OPPORTUNITY, compatibility: { ...OPPORTUNITY.compatibility, requirements } }} />)
+    expect(within(screen.getByTestId('decision-summary')).getByText('Docker or Kubernetes')).toBeInTheDocument()
+  })
+
   it('maps AI configuration and timeout errors to clear messages', async () => {
     vi.mocked(opportunitiesApi.analyze).mockRejectedValueOnce(new ApiError(504, 'timeout'))
     render(<Harness />)
-    await user.type(screen.getByLabelText('Job posting URL'), 'https://jobs.example.com/1')
+    await user.type(screen.getByLabelText('Job link or description'), 'https://jobs.example.com/1')
     await user.click(screen.getByRole('button', { name: /Analyze Opportunity/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The AI request timed out')
   })

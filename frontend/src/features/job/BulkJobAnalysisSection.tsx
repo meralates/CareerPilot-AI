@@ -127,7 +127,8 @@ export function BulkJobAnalysisSection() {
                 {candidate.seniority && <span className="text-muted-foreground"> · {candidate.seniority}</span>}
               </span>
               {!candidate.hasAnalysis && <Badge variant="outline">Not analyzed</Badge>}
-              {candidate.hasAnalysis && candidate.outdated && <Badge variant="warning">Outdated</Badge>}
+              {candidate.hasAnalysis && candidate.outdated && <Badge variant="warning">Needs re-analysis</Badge>}
+              {candidate.saved === false && <Badge variant="outline">Not saved</Badge>}
             </label>
           ))}
         </div>
@@ -167,7 +168,7 @@ function BulkResult({ result }: { result: BulkJobAnalysisResult }) {
         <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="text-sm">
-            {result.outdatedCount} of the analyzed postings are outdated (the posting or your profile changed since
+            {result.outdatedCount} of the analyzed postings need re-analysis (the posting or your profile changed since
             they were last analyzed) — the numbers below still include them.
           </p>
         </div>

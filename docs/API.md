@@ -337,7 +337,7 @@ Yeni hata eşlemeleri: `UpstreamUnavailableException` → 502; okunamayan istek 
 ## Sprint 7'de eklenen uç noktalar (Unified Opportunity Analysis, ADR-0008; JWT korumalı, başkasının kaydı 404)
 
 **`/api/opportunities`**
-- `POST /analyze` — gövde: `{ url?, text?, force? }` (`force` Boolean). URL güvenle çekilir; okunamazsa **422** ve "metni yapıştır" mesajı (AI çağrılmaz, sonuç üretilmez). En az 150 karakter metin gerekir (12000'de kesilir). Master CV yoksa hata. Yanıt: ilan özeti, gereksinimler/uyumluluk (deterministik skor), CV stratejisi, proje önerileri, network zekâsı (EXACT/POSSIBLE), sonraki eylemler, `meta` (model, token, gecikme, `cached`, `saved`).
+- `POST /analyze` — gövde: `{ input?, force? }` (Final Quality: **tek alan**; bağlantı mı metin mi otomatik ayrılır, takip parametreleri temizlenir; eski `url`/`text` hâlâ kabul edilir). LinkedIn bağlantısı → **422** sabit mesaj, hiç istek atılmaz. Doğrulama hataları alan bazlı mesaj döner. (`force` Boolean). URL güvenle çekilir; okunamazsa **422** ve "metni yapıştır" mesajı (AI çağrılmaz, sonuç üretilmez). En az 150 karakter metin gerekir (12000'de kesilir). Master CV yoksa hata. Yanıt: ilan özeti, gereksinimler/uyumluluk (deterministik skor), CV stratejisi, proje önerileri, network zekâsı (EXACT/POSSIBLE), sonraki eylemler, `decision` (deterministik başvuru önceliği: STRONG_MATCH/CONSIDER_APPLYING/REVIEW_REQUIREMENTS/LOW_PRIORITY, zorunlu durum, güçlü yönler, endişeler), gereksinimlerde `alternativeGroup`/`evidenceBasis`/`coveredByAlternative`, `meta` (model, token, gecikme, `cached`, `saved`, `rulesOutdated`).
 - `GET /{id}` — kayıtlı analizi yeniden açar.
 - `POST /{id}/save` — taslağı Job Management'a taşır (`draft=false`); başvuru oluşturmaz.
 - `POST /{id}/track` — yalnızca `SAVED` durumlu başvuru oluşturur (idempotent; asla `APPLIED`).
@@ -345,3 +345,16 @@ Yeni hata eşlemeleri: `UpstreamUnavailableException` → 502; okunamayan istek 
 **`GET /api/insights/recommendations`** — AI'sız, deterministik: benzersiz ve güncel analizlerden öğrenme öncelikleri, sık istenen beceriler, sık karşılanmayan zorunlu gereksinimler, hedef roller. En az 3 güncel analiz yoksa öncelik üretilmez; seviyesi bilinmeyen beceri `null`.
 
 `GET /api/dashboard` → `recentAnalyses[]` artık `saved` ve `outdated` alanlarını içerir. Yeni hata eşlemesi: `JobPageUnreadableException` → 422.
+
+Final Release Fix: `GET /api/dashboard` → `recentAnalyses[]` fırsat (şirket+pozisyon+lokasyon) başına tek kayıt döner ve `earlierVersions` alanını içerir; tüm sürümler `GET /api/analysis/history`'dedir. `POST /api/opportunities/analyze` önbelleği prompt ve analiz kuralı sürümüne duyarlıdır.
+
+## Final User Acceptance Fixes (JWT korumalı)
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| GET / PUT | `/api/settings/ai` | `{analysisLanguage: ENGLISH\|TURKISH, analysisDetail: CONCISE\|DETAILED}`, kullanıcı bazlı |
+| PUT | `/api/settings/password` | `{currentPassword, newPassword}`; yanlış mevcut parola **400**; hız sınırlı; başarıda yeni `AuthResponse` döner, eski tokenlar geçersiz olur |
+
+Değişen yanıtlar: `GET /api/analysis/history` → `saved`, `opportunityKey`; `GET /api/bulk-job-analysis/candidates` → kaydedilmemiş analizli ilanlar da dahil, `saved`; `GET /api/applications` → `company`, `position`; skill gap `coverage.unsavedAnalyzedJobs`; kariyer raporu maddeleri `basis` (`JOB_DEMAND`/`PROFILE`).
+
+`/api/jobs/import` ve `/api/jobs/discovery` uç noktaları korunur ancak arayüzden kullanılmaz.

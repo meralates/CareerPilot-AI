@@ -1,5 +1,9 @@
 import { apiFetch } from '@/lib/apiClient'
-import type { BulkJobAnalysisResult, JobPostingAnalysisStatus } from './types'
+import type { AnalysisHistoryEntry, BulkJobAnalysisResult, JobPostingAnalysisStatus } from './types'
+
+export const analysisHistoryApi = {
+  list: () => apiFetch<AnalysisHistoryEntry[]>('/api/analysis/history'),
+}
 
 export const bulkJobAnalysisApi = {
   candidates: (search?: string, seniority?: string) => {

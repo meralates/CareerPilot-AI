@@ -58,6 +58,31 @@ public class Requirement extends BaseEntity {
     @Column(name = "weight", nullable = false, precision = 4, scale = 2)
     private BigDecimal weight;
 
+    /** "A OR B" gereksinimlerinin ortak etiketi (aynı etiket = tek birim); null = bağımsız gereksinim. */
+    @Column(name = "alternative_group", length = 40)
+    private String alternativeGroup;
+
+    /** Eşleşme kanıtının türü (bkz. {@link EvidenceBasis}); null = kanıt türü kaydedilmemiş eski analiz. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "evidence_basis", length = 20)
+    private EvidenceBasis evidenceBasis;
+
+    public String getAlternativeGroup() {
+        return alternativeGroup;
+    }
+
+    public void setAlternativeGroup(String alternativeGroup) {
+        this.alternativeGroup = alternativeGroup;
+    }
+
+    public EvidenceBasis getEvidenceBasis() {
+        return evidenceBasis;
+    }
+
+    public void setEvidenceBasis(EvidenceBasis evidenceBasis) {
+        this.evidenceBasis = evidenceBasis;
+    }
+
     public JobAnalysis getJobAnalysis() {
         return jobAnalysis;
     }

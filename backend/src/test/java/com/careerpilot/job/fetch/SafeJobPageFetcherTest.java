@@ -147,7 +147,7 @@ class SafeJobPageFetcherTest {
         FakeTransport transport = new FakeTransport(uri -> html(JOB_HTML));
         for (String url : new String[] {"https://www.linkedin.com/jobs/view/123", "https://linkedin.com/jobs/view/123", "https://de.linkedin.com/jobs/x"}) {
             assertThatThrownBy(() -> new SafeJobPageFetcher(h -> new InetAddress[] {PUBLIC}, transport).fetch(url))
-                    .isInstanceOf(JobPageUnreadableException.class).hasMessageContaining("LinkedIn").hasMessageContaining("Paste");
+                    .isInstanceOf(JobPageUnreadableException.class).hasMessageContaining("LinkedIn").hasMessageContaining("paste");
         }
         assertThat(transport.requests).isEmpty();
     }

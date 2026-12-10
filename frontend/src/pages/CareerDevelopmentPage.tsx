@@ -17,7 +17,7 @@ export default function CareerDevelopmentPage() {
   useEffect(() => {
     jobApi
       .search({ size: 100 })
-      .then((page) => setJobs(page.items))
+      .then((page) => setJobs(page.items ?? []))
       .finally(() => setJobsLoaded(true))
   }, [])
 

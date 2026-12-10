@@ -44,10 +44,26 @@ function LevelSelect({ value, onChange, label }: { value: number; onChange: (v: 
 
 const EMPTY_SKILL: SkillInput = { name: '', category: '', currentLevel: 0, notes: '' }
 
+/** An unexpected response becomes the error state instead of crashing the page. */
+async function loadSkills(): Promise<Skill[]> {
+  const data: unknown = await skillApi.list()
+  if (!Array.isArray(data)) throw new Error('Unexpected skills response')
+  return (data as (Partial<Skill> | null)[])
+    .filter((s): s is Skill => typeof s?.id === 'number' && typeof s.name === 'string')
+    .map((s) => ({
+      ...s,
+      currentLevel: s.currentLevel ?? 0,
+      learningStatus: s.learningStatus ?? 'NOT_STARTED',
+      resources: s.resources ?? [],
+      relatedProjects: s.relatedProjects ?? [],
+    }))
+}
+
 export default function SkillsTab() {
-  const { items, isLoading, error, reload } = useAsyncList(() => skillApi.list(), [])
+  const { items, isLoading, error, reload } = useAsyncList(loadSkills, [])
   const { showSuccess, showError } = useToast()
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [search, setSearch] = useState('')
 
   const [skillDialog, setSkillDialog] = useState(false)
   const [editing, setEditing] = useState<Skill | null>(null)
@@ -62,7 +78,10 @@ export default function SkillsTab() {
   const [removeGoalTarget, setRemoveGoalTarget] = useState<Skill | null>(null)
 
   const goals = items.filter((s) => s.learningGoalActive)
-  const shown = items.filter((s) => !categoryFilter || (s.category ?? '').toLowerCase().includes(categoryFilter.toLowerCase()))
+  const categories = [...new Set(items.map((s) => s.category).filter((c): c is string => Boolean(c)))].sort()
+  const shown = items.filter(
+    (s) => (!categoryFilter || s.category === categoryFilter) && s.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
 
   function openCreate() {
     setEditing(null)
@@ -162,7 +181,7 @@ export default function SkillsTab() {
 
   return (
     <div className="space-y-4">
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Tabs defaultValue="skills">
         <TabsList>
           <TabsTrigger value="skills">My Skills ({items.length})</TabsTrigger>
@@ -171,7 +190,22 @@ export default function SkillsTab() {
 
         <TabsContent value="skills" className="space-y-4 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Input placeholder="Filter by category…" className="w-48" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} />
+            <div className="flex flex-wrap gap-2">
+              <Input placeholder="Search skills…" aria-label="Search skills" className="w-48" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <select
+                aria-label="Category filter"
+                className="h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex flex-wrap gap-2">
               <SkillImportDialog onImported={reload} />
               <Button size="sm" onClick={openCreate}>
@@ -182,48 +216,71 @@ export default function SkillsTab() {
           </div>
           {isLoading ? (
             <LoadingState label="Loading skills…" />
-          ) : shown.length === 0 && !error ? (
-            <EmptyState icon={Sparkles} title="No skills yet" description="Add the skills you have and rate your current level, or import them from JSON." />
+          ) : error && items.length === 0 ? null : shown.length === 0 ? (
+            <EmptyState
+              icon={Sparkles}
+              title={items.length === 0 ? 'No skills yet' : 'No skills match these filters'}
+              description={items.length === 0 ? 'Add the skills you have and rate your current level, or import them from JSON.' : undefined}
+            />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {shown.map((item) => (
-                <div key={item.id} className="rounded-lg border border-border bg-card p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium text-foreground">{item.name}</p>
-                      {item.category && <p className="text-xs text-muted-foreground">{item.category}</p>}
-                    </div>
-                    <div className="flex shrink-0 gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(item)} aria-label={`Delete ${item.name}`}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Badge>{LEVEL_LABELS[item.currentLevel]}</Badge>
-                    {item.learningGoalActive && <Badge variant="outline">Learning goal</Badge>}
-                  </div>
-                  {item.notes && <p className="mt-2 text-sm text-foreground">{item.notes}</p>}
-                  {item.relatedProjects.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {item.relatedProjects.map((p) => (
-                        <Badge key={p.id} variant="outline">
-                          {p.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                  {!item.learningGoalActive && (
-                    <Button variant="outline" size="sm" className="mt-3" onClick={() => openGoal(item)}>
-                      <Target className="h-4 w-4" />
-                      Create Learning Goal
-                    </Button>
-                  )}
-                </div>
-              ))}
+            <div className="overflow-x-auto rounded-lg border border-border bg-card">
+              <table className="w-full text-sm">
+                <thead className="border-b border-border bg-muted text-left text-xs uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Skill name</th>
+                    <th className="px-3 py-2 font-medium">Category</th>
+                    <th className="px-3 py-2 font-medium">Current level</th>
+                    <th className="px-3 py-2 font-medium">Learning goal</th>
+                    <th className="px-3 py-2 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((item) => (
+                    <tr key={item.id} className="border-b border-border last:border-0 hover:bg-muted">
+                      <td className="px-3 py-1.5">
+                        <p className="font-medium text-foreground">{item.name}</p>
+                        {(item.notes || item.relatedProjects.length > 0) && (
+                          <p
+                            className="max-w-56 truncate text-xs text-muted-foreground"
+                            title={[item.notes, ...item.relatedProjects.map((p) => p.name)].filter(Boolean).join(' · ')}
+                          >
+                            {[item.notes, ...item.relatedProjects.map((p) => p.name)].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-muted-foreground">{item.category || '—'}</td>
+                      <td className="px-3 py-1.5">
+                        <div className="flex items-center gap-2" title={LEVEL_LABELS[item.currentLevel]}>
+                          <span className="flex gap-0.5" aria-hidden="true">
+                            {[1, 2, 3, 4, 5].map((step) => (
+                              <span key={step} className={`h-1.5 w-3 rounded-full ${step <= item.currentLevel ? 'bg-primary' : 'bg-secondary'}`} />
+                            ))}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{item.currentLevel}/5</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-1.5">
+                        {item.learningGoalActive ? (
+                          <Badge variant="outline">{item.learningStatus.replace('_', ' ')}</Badge>
+                        ) : (
+                          <Button variant="outline" size="sm" onClick={() => openGoal(item)}>
+                            <Target className="h-4 w-4" />
+                            Create Learning Goal
+                          </Button>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(item)} aria-label={`Delete ${item.name}`}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </TabsContent>
@@ -231,7 +288,7 @@ export default function SkillsTab() {
         <TabsContent value="goals" className="space-y-4 pt-4">
           {isLoading ? (
             <LoadingState label="Loading learning goals…" />
-          ) : goals.length === 0 ? (
+          ) : error && items.length === 0 ? null : goals.length === 0 ? (
             <EmptyState
               icon={Target}
               title="No learning goals yet"

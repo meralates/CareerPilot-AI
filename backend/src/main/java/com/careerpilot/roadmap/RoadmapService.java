@@ -79,6 +79,8 @@ public class RoadmapService {
     private final RoadmapPromptV2 promptTemplate;
     private final RoadmapValidator extractionValidator;
 
+    private final com.careerpilot.common.AiPreferences preferences;
+
     public RoadmapService(
             RoadmapRepository roadmapRepository,
             RoadmapTaskRepository roadmapTaskRepository,
@@ -95,7 +97,9 @@ public class RoadmapService {
             OpenRouterClient openRouterClient,
             OpenRouterProperties openRouterProperties,
             RoadmapPromptV2 promptTemplate,
-            RoadmapValidator extractionValidator) {
+            RoadmapValidator extractionValidator,
+            com.careerpilot.common.AiPreferences preferences) {
+        this.preferences = preferences;
         this.roadmapRepository = roadmapRepository;
         this.roadmapTaskRepository = roadmapTaskRepository;
         this.roadmapTopicRepository = roadmapTopicRepository;
@@ -208,7 +212,8 @@ public class RoadmapService {
         String profileSnapshot = profileSnapshotBuilder.build(findMasterResumeOrNull(profile.getId()));
         String profileVersionHash = sha256(profileSnapshot);
         String demandSummary = buildDemandSummary(sourceIds);
-        String cacheKey = buildCacheKey(p, model, promptVersion, profileVersionHash, demandSummary);
+        String cacheKey = languageKey(
+                buildCacheKey(p, model, promptVersion, profileVersionHash, demandSummary), preferences.language());
 
         Roadmap roadmap = target;
         if (roadmap == null) {
@@ -220,7 +225,8 @@ public class RoadmapService {
         }
 
         AiCompletionRequest aiRequest = new AiCompletionRequest(
-                "career-roadmap", promptTemplate.id(), promptVersion, promptTemplate.renderSystemPrompt(),
+                "career-roadmap", promptTemplate.id(), promptVersion,
+                com.careerpilot.ai.prompt.LanguageDirective.apply(promptTemplate.renderSystemPrompt(), preferences.language()),
                 promptTemplate.renderUserPrompt(Map.of(
                         "targetRole", p.targetRole(),
                         "durationMonths", String.valueOf(p.months()),
@@ -406,7 +412,8 @@ public class RoadmapService {
                 latest.getWeeklyStudyHours(), latest.getStartDate(), skills, latest.getPersonalObjectives(), sourceIds);
         String currentCacheKey = buildCacheKey(p, openRouterProperties.getModel(), promptTemplate.version(),
                 profileVersionHash, buildDemandSummary(sourceIds));
-        if (!currentCacheKey.equals(latest.getCacheKey())) {
+        if (java.util.Arrays.stream(com.careerpilot.common.AnalysisLanguage.values())
+                .noneMatch(l -> languageKey(currentCacheKey, l).equals(latest.getCacheKey()))) {
             latest.setOutdated(true);
             roadmapRepository.save(latest);
         }
@@ -495,6 +502,11 @@ public class RoadmapService {
     private String truncate(String value, int max) {
         String trimmed = value.trim();
         return trimmed.length() <= max ? trimmed : trimmed.substring(0, max);
+    }
+
+    /** İngilizce anahtar eski biçimle aynıdır. */
+    private String languageKey(String key, com.careerpilot.common.AnalysisLanguage language) {
+        return language.cacheSuffix().isEmpty() ? key : sha256(key + language.cacheSuffix());
     }
 
     private String sha256(String input) {

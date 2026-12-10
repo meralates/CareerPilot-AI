@@ -1,17 +1,11 @@
 package com.careerpilot.analysis;
 
-import com.careerpilot.analysis.dto.BulkJobAnalysisResponse;
-import com.careerpilot.analysis.dto.JobAnalysisResponse;
 import com.careerpilot.analysis.dto.SkillGapResponse;
 import com.careerpilot.analysis.dto.SkillGapResponse.Coverage;
 import com.careerpilot.analysis.dto.SkillGapResponse.GroupComparison;
 import com.careerpilot.analysis.dto.SkillGapResponse.SkillDemand;
 import com.careerpilot.analysis.dto.SkillGapResponse.TargetRoleCompatibility;
-import com.careerpilot.analysis.dto.TechnologyFrequency;
-import com.careerpilot.common.CurrentUser;
 import com.careerpilot.job.JobPosting;
-import com.careerpilot.job.JobPostingRepository;
-import com.careerpilot.job.WorkMode;
 import com.careerpilot.profile.ProfileService;
 import com.careerpilot.profile.Skill;
 import com.careerpilot.profile.SkillRepository;
@@ -23,14 +17,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import org.springframework.data.domain.Pageable;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Mevcut Bulk Job Analysis altyapısını ({@link BulkJobAnalysisService}) yeniden kullanarak kişisel yetkinlik açığı
- * analizi üretir. AI çağrısı YAPMAZ; tüm frekanslar kaydedilmiş analizlerden deterministik hesaplanır.
+ * Kişisel yetkinlik açığı analizi. AI çağrısı YAPMAZ; frekanslar ortak {@link AnalysisScope} (güncel, benzersiz,
+ * kaydedilmiş veya kaydedilmemiş analizler) ve {@link SkillDemandAggregator} üzerinden deterministik hesaplanır.
  *
  * <p>Sınıflandırma (ilan başına eşleşme sayılarından): MATCHED = hiç eksik/kısmi yok ve en az bir "met";
  * MISSING = yalnızca "missing" var; PARTIAL = kısmi var veya hem met hem missing var; aksi halde UNVERIFIED.
@@ -43,44 +36,42 @@ public class MarketSkillGapService {
     private static final int MAX_PRIORITIES = 10;
     private static final int MIN_RELIABLE_JOBS = 3;
 
-    private final JobPostingRepository jobPostingRepository;
-    private final BulkJobAnalysisService bulkJobAnalysisService;
-    private final JobAnalysisService jobAnalysisService;
+    private final AnalysisScope analysisScope;
     private final SkillRepository skillRepository;
     private final ProfileService profileService;
-    private final CurrentUser currentUser;
 
-    public MarketSkillGapService(JobPostingRepository jobPostingRepository, BulkJobAnalysisService bulkJobAnalysisService,
-            JobAnalysisService jobAnalysisService, SkillRepository skillRepository, ProfileService profileService,
-            CurrentUser currentUser) {
-        this.jobPostingRepository = jobPostingRepository;
-        this.bulkJobAnalysisService = bulkJobAnalysisService;
-        this.jobAnalysisService = jobAnalysisService;
+    public MarketSkillGapService(AnalysisScope analysisScope, SkillRepository skillRepository, ProfileService profileService) {
+        this.analysisScope = analysisScope;
         this.skillRepository = skillRepository;
         this.profileService = profileService;
-        this.currentUser = currentUser;
     }
 
-    // readOnly=true YAPILAMAZ: findLatestIfExists outdated bayrağını tazelerken yazabilir (bkz. CHALLENGES #13).
+    // readOnly=true YAPILAMAZ: kapsam, outdated bayrağını tazelerken yazabilir (bkz. CHALLENGES #13).
     @Transactional
     public SkillGapResponse analyze(String role, String seniority) {
-        List<JobPosting> jobs = jobPostingRepository
-                .search(currentUser.id(), null, blankToNull(seniority), (WorkMode) null, Pageable.unpaged()).getContent().stream()
-                .filter(j -> role == null || role.isBlank() || j.getPosition().toLowerCase(Locale.ROOT).contains(role.trim().toLowerCase(Locale.ROOT)))
-                .toList();
-        List<Long> ids = jobs.stream().map(JobPosting::getId).toList();
+        AnalysisScope.Result data = analysisScope.load();
+        Predicate<JobPosting> filter = j -> (role == null || role.isBlank()
+                        || j.getPosition().toLowerCase(Locale.ROOT).contains(role.trim().toLowerCase(Locale.ROOT)))
+                && (seniority == null || seniority.isBlank() || seniority.equals(j.getSeniority()));
+        List<AnalysisScope.Entry> current = data.current().stream().filter(e -> filter.test(e.posting())).toList();
+        List<AnalysisScope.Entry> outdated = data.outdated().stream().filter(e -> filter.test(e.posting())).toList();
+        List<JobPosting> saved = data.postings().stream().filter(j -> !j.isDraft()).filter(filter).toList();
+        List<JobPosting> notAnalyzed = saved.stream().filter(j -> !data.analyzedPostingIds().contains(j.getId())).toList();
 
-        BulkJobAnalysisResponse bulk = ids.isEmpty() ? null : bulkJobAnalysisService.analyze(ids);
+        // Pozisyon/kıdem karşılaştırmaları: her fırsat bir kez + hiç analiz edilmemiş kayıtlı ilanlar.
+        List<JobPosting> jobs = new ArrayList<>();
+        current.forEach(e -> jobs.add(e.posting()));
+        outdated.forEach(e -> jobs.add(e.posting()));
+        jobs.addAll(notAnalyzed);
         Map<Long, BigDecimal> scoreByJob = new LinkedHashMap<>();
-        for (JobPosting job : jobs) {
-            Optional<JobAnalysisResponse> latest = jobAnalysisService.findLatestIfExists(job.getId());
-            latest.ifPresent(a -> scoreByJob.put(job.getId(), a.technicalScore()));
-        }
+        current.forEach(e -> scoreByJob.put(e.posting().getId(), e.analysis().technicalScore()));
 
-        int analyzed = bulk == null ? 0 : bulk.analyzedCount();
-        Coverage coverage = new Coverage(jobs.size(), analyzed, bulk == null ? 0 : bulk.notAnalyzedCount(),
-                bulk == null ? 0 : bulk.outdatedCount(), bulk == null ? null : bulk.coverageRate(),
-                "Job postings you saved in CareerPilot that have an AI analysis (not a market-wide survey)");
+        int analyzed = current.size();
+        int scoped = analyzed + outdated.size() + notAnalyzed.size();
+        Coverage coverage = new Coverage(saved.size(), analyzed, notAnalyzed.size(), outdated.size(),
+                (int) current.stream().filter(e -> !e.saved()).count(),
+                scoped == 0 ? null : BigDecimal.valueOf(analyzed * 100L).divide(BigDecimal.valueOf(scoped), 2, RoundingMode.HALF_UP),
+                "Your current, unique AI job analyses in CareerPilot, saved or not (not a market-wide survey)");
 
         List<Skill> inventory = skillRepository.findByUserProfileIdOrderByNameAsc(profileService.getOrCreateProfile().getId());
         Map<String, Skill> inventoryByName = new LinkedHashMap<>();
@@ -88,53 +79,55 @@ public class MarketSkillGapService {
             inventoryByName.putIfAbsent(TechnologyNormalizer.normalize(s.getName()), s);
         }
 
-        List<SkillDemand> skills = new ArrayList<>();
-        if (bulk != null) {
-            for (TechnologyFrequency f : bulk.technologyFrequency().stream().limit(MAX_SKILLS).toList()) {
-                Skill own = inventoryByName.get(TechnologyNormalizer.normalize(f.name()));
-                skills.add(toDemand(f, analyzed, own));
-            }
-        }
+        List<SkillDemand> skills = SkillDemandAggregator.skills(current.stream().map(AnalysisScope.Entry::analysis).toList())
+                .entrySet().stream()
+                .map(e -> toDemand(e.getValue(), analyzed, inventoryByName.get(e.getKey())))
+                .sorted(Comparator.comparingInt(SkillDemand::occurrenceCount).reversed().thenComparing(SkillDemand::name))
+                .limit(MAX_SKILLS)
+                .toList();
         List<SkillDemand> priorities = skills.stream()
-                .filter(s -> s.priorityScore() > 0)
+                .filter(s -> s.priorityScore() > 0 && (s.userLevel() == null || s.userLevel() < 4))
                 .sorted(Comparator.comparingInt(SkillDemand::priorityScore).reversed()
                         .thenComparing(Comparator.comparingInt(SkillDemand::occurrenceCount).reversed())
                         .thenComparing(SkillDemand::name))
                 .limit(MAX_PRIORITIES).toList();
 
         String note = analyzed == 0
-                ? "No analyzed job postings yet. Run an AI analysis on the jobs you saved to see skill demand."
+                ? "No current job analyses yet. Analyze job postings with the AI Job Analyzer on the Dashboard."
                 : analyzed < MIN_RELIABLE_JOBS
                         ? "Only " + analyzed + " analyzed job posting(s): treat these frequencies as anecdotal, not a trend."
                         : null;
+        if (!outdated.isEmpty()) {
+            note = (note == null ? "" : note + " ") + outdated.size()
+                    + " analysis(es) need re-analysis (your profile or the posting changed) and are not counted.";
+        }
 
         return new SkillGapResponse(coverage, skills, priorities, targetRole(jobs, scoreByJob),
                 groupBy(jobs, scoreByJob, j -> j.getPosition().trim().toLowerCase(Locale.ROOT), true),
                 groupBy(jobs, scoreByJob, j -> j.getSeniority() == null || j.getSeniority().isBlank() ? "Not specified" : j.getSeniority().trim(), false),
                 analyzed < MIN_RELIABLE_JOBS, note,
-                "Frequencies come only from the job postings you saved and analyzed. They are not a market-wide survey, "
+                "Frequencies come only from the job postings you analyzed. They are not a market-wide survey, "
                         + "and a missing skill here is not a verdict on your overall suitability.");
     }
 
-    private SkillDemand toDemand(TechnologyFrequency f, int analyzed, Skill own) {
+    private SkillDemand toDemand(SkillDemandAggregator.Agg a, int analyzed, Skill own) {
         String classification;
-        if (f.missingCount() == 0 && f.partialCount() == 0 && f.metCount() > 0) {
+        if (a.missing == 0 && a.partial == 0 && a.met > 0) {
             classification = "MATCHED";
-        } else if (f.metCount() == 0 && f.partialCount() == 0 && f.missingCount() > 0) {
+        } else if (a.met == 0 && a.partial == 0 && a.missing > 0) {
             classification = "MISSING";
-        } else if (f.partialCount() > 0 || (f.metCount() > 0 && f.missingCount() > 0)) {
+        } else if (a.partial > 0 || (a.met > 0 && a.missing > 0)) {
             classification = "PARTIAL";
         } else {
             classification = "UNVERIFIED";
         }
         boolean gap = classification.equals("MISSING") || classification.equals("PARTIAL");
-        int score = gap ? f.mandatoryCount() * 3 + f.preferredCount() * 2 + f.unspecifiedCount() : 0;
+        int score = gap ? a.mandatory * 3 + a.preferred * 2 + a.unspecified : 0;
         BigDecimal frequency = analyzed == 0 ? BigDecimal.ZERO
-                : BigDecimal.valueOf(f.occurrenceCount() * 100L).divide(BigDecimal.valueOf(analyzed), 1, RoundingMode.HALF_UP);
-        return new SkillDemand(f.name(), f.occurrenceCount(), frequency, f.mandatoryCount(), f.preferredCount(),
-                f.unspecifiedCount(), f.metCount(), f.partialCount(), f.missingCount(), f.unverifiedCount(),
-                classification, own == null ? null : own.getCurrentLevel(), own == null ? null : own.getId(), own != null,
-                own != null && own.isLearningGoalActive(), score);
+                : BigDecimal.valueOf(a.jobCount * 100L).divide(BigDecimal.valueOf(analyzed), 1, RoundingMode.HALF_UP);
+        return new SkillDemand(a.name, a.jobCount, frequency, a.mandatory, a.preferred, a.unspecified, a.met, a.partial,
+                a.missing, a.unverified, classification, own == null ? null : own.getCurrentLevel(),
+                own == null ? null : own.getId(), own != null, own != null && own.isLearningGoalActive(), score);
     }
 
     private TargetRoleCompatibility targetRole(List<JobPosting> jobs, Map<Long, BigDecimal> scoreByJob) {
@@ -170,9 +163,5 @@ public class MarketSkillGapService {
         }
         return values.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(values.size()), 1, RoundingMode.HALF_UP);
-    }
-
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
     }
 }

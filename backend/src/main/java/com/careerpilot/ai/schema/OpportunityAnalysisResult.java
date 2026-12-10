@@ -31,7 +31,7 @@ public record OpportunityAnalysisResult(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record RawSummary(String current, String suggested, String rationale) {
+    public record RawSummary(String current, String suggested, String rationale, String evidence) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

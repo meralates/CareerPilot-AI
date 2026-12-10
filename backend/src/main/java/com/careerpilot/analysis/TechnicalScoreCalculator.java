@@ -2,7 +2,9 @@ package com.careerpilot.analysis;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,18 +39,30 @@ public final class TechnicalScoreCalculator {
         int technicalTotal = 0;
         int technicalEvaluated = 0;
 
+        // Alternatif gruplar ("A OR B") tek birim sayılır: ağırlık = en yüksek üye ağırlığı, durum = en iyi üye.
+        Map<String, List<Requirement>> groups = AlternativeGroups.groups(requirements);
+        Set<String> countedGroups = new HashSet<>();
         for (Requirement requirement : requirements) {
             if (!TECHNICAL_CATEGORIES.contains(requirement.getCategory())) {
                 continue;
             }
+            BigDecimal weight = requirement.getWeight();
+            RequirementMatchStatus status = requirement.getMatchStatus();
+            List<Requirement> members = groups.get(requirement.getAlternativeGroup());
+            if (members != null) {
+                if (!countedGroups.add(requirement.getAlternativeGroup())) {
+                    continue;
+                }
+                status = AlternativeGroups.bestStatus(members);
+                weight = members.stream().map(Requirement::getWeight).max(BigDecimal::compareTo).orElse(weight);
+            }
             technicalTotal++;
-            if (requirement.getMatchStatus() == RequirementMatchStatus.UNVERIFIED) {
+            if (status == RequirementMatchStatus.UNVERIFIED) {
                 continue;
             }
             technicalEvaluated++;
-            BigDecimal weight = requirement.getWeight();
             evaluatedWeightTotal = evaluatedWeightTotal.add(weight);
-            matchedWeightTotal = matchedWeightTotal.add(weight.multiply(coefficient(requirement.getMatchStatus())));
+            matchedWeightTotal = matchedWeightTotal.add(weight.multiply(coefficient(status)));
         }
 
         BigDecimal technicalScore = evaluatedWeightTotal.compareTo(BigDecimal.ZERO) == 0

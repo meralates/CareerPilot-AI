@@ -7,6 +7,7 @@ import com.careerpilot.ai.PiiRedactor;
 import com.careerpilot.ai.dto.AiCompletionRequest;
 import com.careerpilot.ai.dto.AiCompletionResult;
 import com.careerpilot.ai.prompt.JobAnalysisPromptV1;
+import com.careerpilot.ai.prompt.OpportunityAnalysisPromptV1;
 import com.careerpilot.ai.schema.JobRequirementExtractionResult;
 import com.careerpilot.ai.schema.JobRequirementExtractionResult.RawJobRequirementItem;
 import com.careerpilot.ai.schema.JobRequirementExtractionValidator;
@@ -55,6 +56,9 @@ public class JobAnalysisService {
     private final OpenRouterProperties openRouterProperties;
     private final JobAnalysisPromptV1 promptTemplate;
     private final JobRequirementExtractionValidator extractionValidator;
+    private final OpportunityAnalysisPromptV1 opportunityPrompt;
+    private final com.careerpilot.profile.WorkExperienceRepository workExperienceRepository;
+    private final com.careerpilot.common.AiPreferences preferences;
 
     public JobAnalysisService(
             JobPostingRepository jobPostingRepository,
@@ -67,7 +71,12 @@ public class JobAnalysisService {
             OpenRouterClient openRouterClient,
             OpenRouterProperties openRouterProperties,
             JobAnalysisPromptV1 promptTemplate,
-            JobRequirementExtractionValidator extractionValidator) {
+            JobRequirementExtractionValidator extractionValidator,
+            OpportunityAnalysisPromptV1 opportunityPrompt,
+            com.careerpilot.profile.WorkExperienceRepository workExperienceRepository,
+            com.careerpilot.common.AiPreferences preferences) {
+        this.preferences = preferences;
+        this.workExperienceRepository = workExperienceRepository;
         this.jobPostingRepository = jobPostingRepository;
         this.jobAnalysisRepository = jobAnalysisRepository;
         this.requirementRepository = requirementRepository;
@@ -79,6 +88,7 @@ public class JobAnalysisService {
         this.openRouterProperties = openRouterProperties;
         this.promptTemplate = promptTemplate;
         this.extractionValidator = extractionValidator;
+        this.opportunityPrompt = opportunityPrompt;
     }
 
     @Transactional
@@ -90,7 +100,7 @@ public class JobAnalysisService {
         String promptVersion = promptTemplate.version();
         String profileSnapshot = profileSnapshotBuilder.build(masterResume);
         String profileVersionHash = sha256(profileSnapshot);
-        String cacheKey = buildCacheKey(jobPosting, model, promptVersion, profileVersionHash);
+        String cacheKey = buildCacheKey(AnalysisRules.VERSION, jobPosting, promptVersion, profileVersionHash, preferences.language());
 
         if (!force) {
             Optional<JobAnalysis> cached = jobAnalysisRepository.findByCacheKeyAndStatus(cacheKey, AnalysisStatus.SUCCESS);
@@ -104,7 +114,7 @@ public class JobAnalysisService {
                 "job-analysis",
                 promptTemplate.id(),
                 promptVersion,
-                promptTemplate.renderSystemPrompt(),
+                com.careerpilot.ai.prompt.LanguageDirective.apply(promptTemplate.renderSystemPrompt(), preferences.language()),
                 promptTemplate.renderUserPrompt(Map.of(
                         "jobPostingText", redactedJobText,
                         "profileSummary", profileSnapshot)));
@@ -125,7 +135,21 @@ public class JobAnalysisService {
             throw ex;
         }
 
-        return storeSuccess(jobPosting, masterResume, profileVersionHash, cacheKey, validated, completion, promptVersion);
+        return storeSuccess(jobPosting, masterResume, profileVersionHash, cacheKey, validated, completion, promptVersion,
+                (requirements, analysis) -> {
+                    List<Requirement> adjusted = new ArrayList<>(requirements);
+                    JobPostingContext.removeContextOnly(adjusted, jobPosting.getFullText(), new ArrayList<>());
+                    ExperienceFacts experience = experienceFacts();
+                    adjusted.stream().filter(r -> r.getCategory() == RequirementCategory.EXPERIENCE).forEach(r ->
+                            RequirementEvidenceGuard.guardExperience(r, jobPosting.getFullText(), experience, new ArrayList<>()));
+                    return adjusted;
+                });
+    }
+
+    /** Puanlamadan ÖNCE gereksinimleri düzeltebilen bir adım (kanıt koruması): bkz. {@link RequirementEvidenceGuard}. */
+    @FunctionalInterface
+    public interface RequirementAdjuster {
+        List<Requirement> adjust(List<Requirement> requirements, JobAnalysis analysis);
     }
 
     /**
@@ -134,7 +158,8 @@ public class JobAnalysisService {
      */
     @Transactional
     public JobAnalysisResponse storeSuccess(JobPosting jobPosting, Resume masterResume, String profileVersionHash,
-            String cacheKey, JobRequirementExtractionResult validated, AiCompletionResult completion, String promptVersion) {
+            String cacheKey, JobRequirementExtractionResult validated, AiCompletionResult completion, String promptVersion,
+            RequirementAdjuster adjuster) {
         // Yalnızca SUCCESS satırları önbellek anahtarıyla eşsizdir (bkz. V4 migration). Aynı
         // cache_key'e sahip bir SUCCESS satırı zaten varsa (force=true ile yeniden analiz),
         // yeni satır eklemek yerine yerinde güncellenir — Sprint 3A'daki insert-before-delete
@@ -160,7 +185,7 @@ public class JobAnalysisService {
         analysis.setOutdated(false);
         analysis = jobAnalysisRepository.save(analysis);
 
-        List<Requirement> requirements = buildRequirements(validated, analysis);
+        List<Requirement> requirements = adjuster.adjust(buildRequirements(validated, analysis), analysis);
         requirementRepository.saveAll(requirements);
 
         ScoringResult scoring = TechnicalScoreCalculator.calculate(requirements);
@@ -215,12 +240,23 @@ public class JobAnalysisService {
                 .orElse(null);
         String profileSnapshot = profileSnapshotBuilder.build(masterResume);
         String profileVersionHash = sha256(profileSnapshot);
-        String currentCacheKey = buildCacheKey(
-                jobPosting, openRouterProperties.getModel(), promptTemplate.version(), profileVersionHash);
-        if (!currentCacheKey.equals(latest.getCacheKey())) {
+        // Yalnızca profil/CV/ilan/model değişimi "outdated" sayılır. Kural/prompt sürümü (Dashboard'da rulesOutdated olarak
+        // gösterilir) ve dil tercihi değişimi saymaz; bu yüzden önceki sürümlerin ve her dilin anahtarı tanınır.
+        boolean current = currentKeys(jobPosting, profileVersionHash, profileSnapshotBuilder.supplement())
+                .contains(latest.getCacheKey());
+        if (!current) {
             latest.setOutdated(true);
             jobAnalysisRepository.save(latest);
         }
+    }
+
+    /** Belirli bir analiz sürümü (ilanın sahibi doğrulanır). */
+    @Transactional
+    public Optional<JobAnalysisResponse> findOwnedById(Long jobPostingId, Long analysisId) {
+        findJobPosting(jobPostingId);
+        return jobAnalysisRepository.findById(analysisId)
+                .filter(a -> a.getJobPosting().getId().equals(jobPostingId) && a.getStatus() == AnalysisStatus.SUCCESS)
+                .map(this::toResponse);
     }
 
     private List<Requirement> buildRequirements(JobRequirementExtractionResult validated, JobAnalysis analysis) {
@@ -228,7 +264,33 @@ public class JobAnalysisService {
                 .map(raw -> toRequirement(raw, analysis))
                 .filter(java.util.Objects::nonNull)
                 .toList();
-        return dedupeTechnicalDuplicates(requirements);
+        return normalizeGroups(dedupeTechnicalDuplicates(requirements));
+    }
+
+    /** AI'nin verdiği grup etiketini güvenli biçime getirir; tek üyeli etiketler (grup değil) temizlenir. */
+    private List<Requirement> normalizeGroups(List<Requirement> requirements) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Requirement r : requirements) {
+            String label = sanitizeGroup(r.getAlternativeGroup());
+            r.setAlternativeGroup(label);
+            if (label != null) {
+                counts.merge(label, 1, Integer::sum);
+            }
+        }
+        requirements.stream().filter(r -> r.getAlternativeGroup() != null && counts.get(r.getAlternativeGroup()) < 2)
+                .forEach(r -> r.setAlternativeGroup(null));
+        return requirements;
+    }
+
+    private static String sanitizeGroup(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String label = raw.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (label.isEmpty()) {
+            return null;
+        }
+        return label.length() > 40 ? label.substring(0, 40) : label;
     }
 
     /**
@@ -247,7 +309,9 @@ public class JobAnalysisService {
                 deduped.add(requirement);
                 continue;
             }
-            String key = requirement.getCategory() + "|" + TechnologyNormalizer.normalize(requirement.getName());
+            // Aynı teknoloji farklı adlarla ("REST API" / "RESTful services") iki kez puanlanmasın: katalog anahtarı önceliklidir.
+            String key = requirement.getCategory() + "|" + TechnologyCatalog.findForRequirementName(requirement.getName())
+                    .map(TechnologyCatalog.Entry::id).orElseGet(() -> TechnologyNormalizer.normalize(requirement.getName()));
             Integer existingIndex = indexByKey.get(key);
             if (existingIndex == null) {
                 indexByKey.put(key, deduped.size());
@@ -291,6 +355,7 @@ public class JobAnalysisService {
         boolean canCiteEvidence = matchStatus == RequirementMatchStatus.MET || matchStatus == RequirementMatchStatus.PARTIAL;
         requirement.setUserEvidence(canCiteEvidence ? blankToNull(raw.userEvidence()) : null);
         requirement.setWeight(importance == RequirementImportance.MANDATORY ? new BigDecimal("2.00") : new BigDecimal("1.00"));
+        requirement.setAlternativeGroup(raw.alternativeGroup());
         return requirement;
     }
 
@@ -340,6 +405,20 @@ public class JobAnalysisService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job posting not found: " + jobPostingId));
     }
 
+    /** Oturumdaki kullanıcının kayıtlı çalışma dönemleri. */
+    public ExperienceFacts experienceFacts() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        return ExperienceFacts.of(workExperienceRepository
+                .findByUserProfileIdOrderByStartDateDesc(profileService.getOrCreateProfile().getId()).stream()
+                .filter(w -> w.getStartDate() != null)
+                .map(w -> new ExperienceFacts.Span(w.getStartDate(),
+                        w.isCurrent() || w.getEndDate() == null ? today : w.getEndDate(),
+                        w.getEmploymentType() == com.careerpilot.profile.EmploymentType.INTERNSHIP,
+                        w.getTitle() + " " + (w.getDescription() == null ? "" : w.getDescription())))
+                .filter(s -> s.end().isAfter(s.start()))
+                .toList());
+    }
+
     public Resume findMasterResume() {
         Long profileId = profileService.getOrCreateProfile().getId();
         return resumeRepository.findByUserProfileIdAndTypeOrderByVersionDesc(profileId, ResumeType.MASTER).stream()
@@ -368,14 +447,32 @@ public class JobAnalysisService {
         return JobAnalysisResponse.from(analysis, requirements);
     }
 
-    /** Bu kullanıcı/ilan/profil sürümü için standart analiz önbellek anahtarı (iş detayı sayfasındaki akışla aynı). */
-    public String analysisCacheKey(JobPosting jobPosting, String profileVersionHash) {
-        return buildCacheKey(jobPosting, openRouterProperties.getModel(), promptTemplate.version(), profileVersionHash);
+    /** Birleşik Dashboard analizinin önbellek anahtarı: kendi prompt sürümünü, ek profil verilerini ve dili içerir. */
+    public String opportunityCacheKey(JobPosting jobPosting, String profileVersionHash, String profileSupplement) {
+        return buildCacheKey(AnalysisRules.VERSION, jobPosting, opportunityPrompt.id() + "/" + opportunityPrompt.version(),
+                profileVersionHash + "|" + sha256(profileSupplement), preferences.language());
     }
 
-    private String buildCacheKey(JobPosting jobPosting, String model, String promptVersion, String profileVersionHash) {
-        return sha256(currentUser.id() + "|" + jobPosting.getId() + "|" + model + "|" + promptVersion + "|"
-                + sha256(jobPosting.getFullText()) + "|" + profileVersionHash);
+    private String buildCacheKey(String rules, JobPosting jobPosting, String promptVersion, String profileVersionHash,
+            com.careerpilot.common.AnalysisLanguage language) {
+        return sha256((rules.isEmpty() ? "" : rules + "|") + currentUser.id() + "|" + jobPosting.getId() + "|"
+                + openRouterProperties.getModel() + "|" + promptVersion + "|" + sha256(jobPosting.getFullText()) + "|"
+                + profileVersionHash + language.cacheSuffix());
+    }
+
+    /** Aynı ilan metni + profil + model için, bilinen tüm kural/prompt sürümleri ve dillerdeki anahtarlar. */
+    private java.util.Set<String> currentKeys(JobPosting jobPosting, String profileVersionHash, String supplement) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        String withSupplement = profileVersionHash + "|" + sha256(supplement);
+        for (var language : com.careerpilot.common.AnalysisLanguage.values()) {
+            for (String rules : List.of(AnalysisRules.VERSION, "r3", "r2", "r1", "")) {
+                keys.add(buildCacheKey(rules, jobPosting, promptTemplate.version(), profileVersionHash, language));
+                for (String prompt : List.of(opportunityPrompt.version(), "v3", "v2", "v1")) {
+                    keys.add(buildCacheKey(rules, jobPosting, opportunityPrompt.id() + "/" + prompt, withSupplement, language));
+                }
+            }
+        }
+        return keys;
     }
 
     public static String sha256(String input) {

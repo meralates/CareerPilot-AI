@@ -13,8 +13,14 @@ public final class OpportunityDtos {
     private OpportunityDtos() {
     }
 
-    /** {@code url} ve/veya {@code text}: metin verilirse URL yalnızca üstveridir (çekilmez). */
-    public record AnalyzeRequest(@Size(max = 500) String url, @Size(max = 30000) String text, Boolean force) {
+    /**
+     * {@code input}: Dashboard'daki TEK alan (bağlantı veya ilan metni — otomatik ayrılır). {@code url}/{@code text}
+     * eski ayrı-alan biçimidir: metin verilirse URL yalnızca üstveridir (çekilmez). Uzun (ör. LinkedIn) bağlantılar
+     * doğrulamada takılmasın diye sınır geniştir; takip parametreleri temizlendikten sonra saklanan URL ≤ 500 olmalıdır.
+     */
+    public record AnalyzeRequest(@Size(max = 4000, message = "The link is too long (maximum 4000 characters).") String url,
+            @Size(max = 30000, message = "The job description is too long (maximum 30000 characters).") String text,
+            @Size(max = 30000, message = "The input is too long (maximum 30000 characters).") String input, Boolean force) {
 
         public boolean forced() {
             return Boolean.TRUE.equals(force);
@@ -28,7 +34,7 @@ public final class OpportunityDtos {
     public record ExperienceHighlight(String title, String reason, String evidence) {
     }
 
-    public record SummaryChange(String current, String suggested, String rationale) {
+    public record SummaryChange(String current, String suggested, String rationale, String evidence) {
     }
 
     public record SkillChange(String action, String skill, String rationale) {
@@ -57,13 +63,27 @@ public final class OpportunityDtos {
             boolean alreadyLearningGoal) {
     }
 
+    /** {@code rulesOutdated}: analiz, geçerli analiz kurallarından/prompt sürümünden önce üretildi (silinmez, "Re-analyze" önerilir). */
     public record Meta(boolean cached, String modelUsed, String promptVersion, Integer inputTokens, Integer outputTokens,
-            Long latencyMs, Instant analyzedAt, boolean outdated) {
+            Long latencyMs, Instant analyzedAt, boolean outdated, boolean rulesOutdated) {
+    }
+
+    /** Zorunlu gereksinim durumu (alternatif gruplar tek birim sayılır). */
+    public record MandatoryStatus(int total, int met, int partial, int missing, int unverified) {
+    }
+
+    /**
+     * Kompakt karar özeti — tamamen deterministik. {@code recommendation}: STRONG_MATCH | CONSIDER_APPLYING |
+     * REVIEW_REQUIREMENTS | LOW_PRIORITY. Bu bir BAŞVURU ÖNCELİĞİDİR (profil ve ilan gereksinimlerine dayalı), işe alınma
+     * olasılığı değildir.
+     */
+    public record Decision(String recommendation, String label, String reason, MandatoryStatus mandatory,
+            List<String> strengths, List<String> concerns) {
     }
 
     /** Birleşik sonuç. {@code compatibility} mevcut deterministik puanlama sonucudur (işe alım olasılığı DEĞİLDİR). */
-    public record OpportunityResponse(JobSummary job, boolean saved, boolean tracked, JobAnalysisResponse compatibility,
-            String assessment, CvStrategy cvStrategy, List<ProjectRecommendation> projects, NetworkIntelligence network,
+    public record OpportunityResponse(JobSummary job, boolean saved, boolean tracked, Decision decision,
+            JobAnalysisResponse compatibility, String assessment, CvStrategy cvStrategy, List<ProjectRecommendation> projects, NetworkIntelligence network,
             List<NextAction> nextActions, List<String> warnings, Meta meta, String disclaimer) {
     }
 

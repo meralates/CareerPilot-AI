@@ -42,6 +42,14 @@ public class CareerReportPromptV1 implements PromptTemplate {
             - "nextActions" are concrete, small, checkable steps (max 6).
             - "dataLimitations": list every important gap in the data (few analyzed postings, no applications, \
               no skills, etc.). With little data, say so plainly and keep the report short rather than padding it.
+            - "currentCareerPosition" describes the candidate TODAY, using the "Career status today" block: current \
+              employment, education status, target position and recorded experience. A finished job or internship \
+              is history: never give a past title as the current position (a graduate who once interned is not an \
+              intern).
+            - Keep two kinds of advice apart and say which one each item is: what the analyzed postings ask for \
+              (cite posting counts) and what the candidate's own recorded skill levels show (cite the level).
+            - Never propose learning a skill whose classification is MATCHED unless you state the current level, a \
+              higher target level and the reason.
             - Respond with ONLY the JSON object, no prose, no markdown code fences.
             """;
 
@@ -52,7 +60,7 @@ public class CareerReportPromptV1 implements PromptTemplate {
 
     @Override
     public String version() {
-        return "v1";
+        return "v2";
     }
 
     @Override

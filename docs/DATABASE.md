@@ -183,3 +183,13 @@ Gerçek veri korundu: öncesi `pg_dump` yedeği, satır sayıları öncesi/sonra
 - `job_posting` + `draft` BOOLEAN NOT NULL DEFAULT FALSE, `content_hash` VARCHAR(64); `import_origin` CHECK kısıtına `OPPORTUNITY` eklendi; indeks `idx_job_posting_owner_content_hash (owner_id, content_hash)`.
 - Yeni `opportunity_analysis` (owner_id → app_user CASCADE, job_posting_id UNIQUE → job_posting CASCADE, job_analysis_id, profile_version_hash, strategy_json, model_used, prompt_version, token sayıları, latency_ms, zaman damgaları).
 - Taslak ilanlar (`draft = true`) liste, takvim ve deadline sorgularından hariç tutulur; kariyer önerilerine dahildir.
+
+## V12 — Requirement groups and evidence basis (Sprint 7 Final Quality, yalnızca ekleme)
+- `requirement` + `alternative_group` VARCHAR(40) NULL ("A OR B" gereksinimlerinin ortak etiketi; aynı etiket tek puan birimi), `evidence_basis` VARCHAR(20) NULL CHECK (`DIRECT`, `SELF_RATED`, `RELATED`, `NONE`). Eski satırlar NULL kalır; sessizce değiştirilmez.
+
+## V13 — Opportunity analysis versions (Final Release Fix)
+- `opportunity_analysis`: `uq_opportunity_analysis_job` (ilan başına tek satır) kaldırıldı, `rules_version` VARCHAR(20) NULL eklendi, indeks `idx_opportunity_analysis_job (job_posting_id, updated_at DESC)`. Her analiz sürümü ayrı satır; mevcut satırlar değişmez.
+
+## V14 — Kullanıcı AI tercihleri ve token sürümü (yalnızca ekleme)
+
+`app_user`: `analysis_language` (varsayılan `ENGLISH`), `analysis_detail` (varsayılan `CONCISE`), `token_version` (varsayılan 0; parola değişince artar, JWT `ver` claim'i eşleşmeli). CHECK kısıtları ile; mevcut veriler değişmez.

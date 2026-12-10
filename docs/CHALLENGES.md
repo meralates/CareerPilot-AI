@@ -249,3 +249,18 @@ Stub'la test edilen doğrulayıcılar sayı/metrik ve kayıt eşleşmesini yakal
 
 ## #46 — DNS rebinding: JDK HttpClient'ta adres sabitlenemiyor (Sprint 7 kapanışı)
 `java.net.http.HttpClient` bağlantıda DNS'i yeniden çözdüğü için doğrulama ile bağlantı arasındaki pencere kapatılamıyordu. Çözüm: doğrulanan `InetAddress`'e doğrudan soket açan minimal HTTP/1.1 taşıma (`PinnedHttpTransport`); HTTPS'te SNI + ana makine adı doğrulaması elle yapılandırıldı; gerçek soketli testler.
+
+## #47 — Gerçek kullanıcı testinde doğruluk hataları (Sprint 7 Final Quality, ÇÖZÜLDÜ)
+Mecostech/OREDATA analizlerinde: React Native → React web "Met" sayıldı; "Docker, Kubernetes ve/veya OpenShift" gereksinimi iki bağımsız zorunlu madde gibi puanlandı (Kubernetes MISSING puan kırdı); ilanda olmayan Kafka öğrenme önerisi çıktı; REST API gereksinimi kayboldu; CV özeti React web/mikroservis/kıdem iddiası yaptı. Kök neden: eşleştirme tamamen AI'nin nitel kararına bırakılmıştı ve gereksinimler "düz liste" idi. Çözüm: (1) `alternative_group` ile alternatifler tek birim (V12 + `AlternativeGroups`, `TechnicalScoreCalculator`); (2) `TechnologyCatalog` + `RequirementEvidenceGuard` ile ilişkili teknoloji en fazla PARTIAL, kanıt türü (`evidence_basis`: DIRECT/SELF_RATED/RELATED/NONE) ayrı; (3) ilanda geçip çıkarılmayan katalog teknolojileri eklenir ve "X or Y" kardeşleri gruba katılır; (4) aynı teknoloji iki adla puanlanmaz (katalog anahtarıyla tekilleştirme); (5) `CvClaimGuard`: şişirici niteleyici, kıdem/unvan, mimari iddia ve profilde doğrudan kanıtı olmayan teknolojiler; özet için kanıt alıntısı zorunlu; (6) ilan gereksinimi ya da profil dışı teknoloji içeren aksiyonlar atılır, öğrenme önerisi yalnızca karşılanmamış ilan gereksinimi için. Ders: sınır yalnızca prompt'ta değil, deterministik katmanda da olmalı; ama katalog dışı teknolojiler hâlâ yalnızca AI kararına bağlıdır (bilinen sınır).
+
+## #48 — Katalog anahtarıyla tekilleştirme farklı gereksinimleri birleştirdi (Sprint 7 Final Quality)
+İlk katalogda "C#" ve "ASP.NET Core" aynı girdideydi; tekilleştirme ikisini tek gereksinime indirip puanı değiştirdi (yakalayan: mevcut modül testi). C# ve .NET ayrı girdilere bölündü. Ayrıca `Set.of` ile tanımlanan ilişkili teknolojilerin sırası belirsizdi ("Spring Boot" yerine "Spring" yazılıyordu); `List.of` ile deterministik sıra.
+
+## #49 — Tek giriş alanı: uzun URL doğrulaması ve genel hata mesajı (Sprint 7 Final Quality, ÇÖZÜLDÜ)
+`url` alanı `@Size(max=500)` olduğundan uzun LinkedIn bağlantıları "Request body contains invalid fields" ile reddediliyordu. Çözüm: tek `input` alanı (bağlantı/metin otomatik ayrılır), `SmartInput` takip parametrelerini ve #fragment'ı temizler, sınır genişletildi, LinkedIn için ağ isteği yapılmadan sabit mesaj, `GlobalExceptionHandler` alan bazlı mesaj üretir. Saklanan URL yalnızca ≤ 500 karakterse yazılır.
+
+## #50 — Eski kurallarla üretilen sonuç cache'ten dönüyordu (Final Release Fix, ÇÖZÜLDÜ)
+Dashboard cache kontrolü yalnızca profil hash'ini karşılaştırıyordu. Çözüm: sürümlerin tamamını içeren cache anahtarı ile arama ve backend kuralları için ayrı `AnalysisRules.VERSION`. Kural/prompt davranışı değiştiğinde bu sürümler artırılmalıdır.
+
+## #51 — Avantaj bölümündeki teknolojiler gereksinim sayılıyordu (Final Release Fix, ÇÖZÜLDÜ)
+Katalog tamamlaması tüm ilan metnini tarıyordu. Çözüm: `JobPostingContext` gereksinim dışı bölüm/cümleleri maskeler. Sezgisel bir yöntemdir; tanınmayan başlıklar kaçabilir.

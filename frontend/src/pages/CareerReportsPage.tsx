@@ -2,6 +2,7 @@ import { AlertTriangle, FileText, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { reportsApi } from '@/api/intelligence'
 import type { CareerReport, CareerReportSummary, ReportItem } from '@/api/types'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -25,7 +26,10 @@ function Section({ title, items }: { title: string; items: ReportItem[] }) {
       <ul className="mt-2 space-y-2">
         {items.map((i, idx) => (
           <li key={idx} className="text-sm">
-            <p className="font-medium text-foreground">{i.title}</p>
+            <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+              {i.title}
+              {i.basis && <Badge variant="outline">{i.basis === 'JOB_DEMAND' ? 'From job demand' : 'From your profile'}</Badge>}
+            </p>
             {i.detail && <p className="text-muted-foreground">{i.detail}</p>}
             {i.evidence && <p className="text-xs text-muted-foreground">Evidence: {i.evidence}</p>}
           </li>

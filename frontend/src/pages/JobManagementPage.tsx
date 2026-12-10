@@ -1,29 +1,27 @@
-import { Briefcase, Plus, Trash2 } from 'lucide-react'
+import { Briefcase, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { bulkJobAnalysisApi } from '@/api/bulkJobAnalysis'
 import { jobApi } from '@/api/job'
-import type { JobPosting, JobPostingInput, PagedResponse } from '@/api/types'
-import { Button } from '@/components/ui/button'
+import type { JobPosting, JobPostingAnalysisStatus, JobPostingInput, PagedResponse } from '@/api/types'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { LoadingState } from '@/components/ui/spinner'
 import { useToast } from '@/components/ui/toast'
 import { ApiError } from '@/lib/apiClient'
+import { ApplicationsPanel } from '@/features/job/ApplicationsPanel'
+import { AnalysisHistoryPanel } from '@/features/job/AnalysisHistoryPanel'
 import { BulkJobAnalysisSection } from '@/features/job/BulkJobAnalysisSection'
 import { JobFormDialog } from '@/features/job/JobFormDialog'
-import { AnalysisHistoryPanel } from '@/features/job/imports/AnalysisHistoryPanel'
-import { BulkImportPanel } from '@/features/job/imports/BulkImportPanel'
-import { DiscoveryPanel } from '@/features/job/imports/DiscoveryPanel'
-import { SmartImportPanel } from '@/features/job/imports/SmartImportPanel'
 
-type JobTab = 'jobs' | 'smart' | 'bulk' | 'discover' | 'analysis'
+type JobTab = 'jobs' | 'analysis' | 'applications'
 const JOB_TABS: { value: JobTab; label: string; hint: string }[] = [
   { value: 'jobs', label: 'Saved Jobs', hint: 'Postings you saved. A saved job is not an application — open one to start tracking an application.' },
-  { value: 'smart', label: 'Smart Import', hint: 'Paste a posting and let AI fill the form for your review.' },
-  { value: 'bulk', label: 'Bulk Import', hint: 'Upload JSON or CSV to save many postings at once. No analysis runs automatically.' },
-  { value: 'discover', label: 'Discover', hint: 'Search a public job feed and save results to My Jobs.' },
-  { value: 'analysis', label: 'Analysis', hint: 'Bulk Analysis compares many postings you choose; history lists every saved analysis.' },
+  { value: 'analysis', label: 'Analysis History', hint: 'Past analyses, plus Bulk Job Analysis to compare postings using results you already have.' },
+  { value: 'applications', label: 'Applications', hint: 'Application statuses, history, interview dates and company feedback.' },
 ]
 
 export default function JobManagementPage() {
@@ -36,6 +34,14 @@ export default function JobManagementPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<JobPosting | null>(null)
   const [tab, setTab] = useState<JobTab>('jobs')
+  const [statuses, setStatuses] = useState<Map<number, JobPostingAnalysisStatus>>(new Map())
+
+  useEffect(() => {
+    bulkJobAnalysisApi
+      .candidates()
+      .then((list) => setStatuses(new Map(list.map((c) => [c.jobPostingId, c]))))
+      .catch(() => undefined)
+  }, [data])
 
   function reload() {
     setIsLoading(true)
@@ -75,12 +81,12 @@ export default function JobManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Job Management</h1>
-          <p className="text-sm text-muted-foreground">Save, import and analyze job postings. Applications are tracked separately on each job.</p>
+          <p className="text-sm text-muted-foreground">Your saved jobs, analysis history and applications.</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add job posting
-        </Button>
+        <Link to="/" className={buttonVariants()}>
+          <Sparkles className="h-4 w-4" />
+          Analyze a new job
+        </Link>
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-1 rounded-lg bg-secondary p-1">
@@ -100,21 +106,27 @@ export default function JobManagementPage() {
 
       {tab === 'jobs' && (
         <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
       <Input
         placeholder="Search by company or position…"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="max-w-sm"
       />
+        <Button variant="ghost" size="sm" onClick={() => setDialogOpen(true)}>
+          <Plus className="h-4 w-4" />
+          Add manually
+        </Button>
+      </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isLoading ? (
         <LoadingState label="Loading job postings…" />
       ) : !data || data.items.length === 0 ? (
-        <EmptyState icon={Briefcase} title="No job postings yet" description="Save a job posting to start tracking your application." />
+        <EmptyState icon={Briefcase} title="No job postings yet" description="Analyze a posting on the Dashboard and choose Save Opportunity." />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-muted text-left text-xs uppercase text-muted-foreground">
               <tr>
@@ -123,6 +135,7 @@ export default function JobManagementPage() {
                 <th className="px-4 py-3 font-medium">Location</th>
                 <th className="px-4 py-3 font-medium">Work mode</th>
                 <th className="px-4 py-3 font-medium">Deadline</th>
+                <th className="px-4 py-3 font-medium">Analysis</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -138,7 +151,17 @@ export default function JobManagementPage() {
                   <td className="px-4 py-3 text-muted-foreground">{job.location ?? '—'}</td>
                   <td className="px-4 py-3 text-muted-foreground">{job.workMode?.replace('_', '-') ?? '—'}</td>
                   <td className="px-4 py-3 text-muted-foreground">{job.deadline ?? '—'}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <AnalysisBadge status={statuses.get(job.id)} />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <Link
+                      to={`/jobs/${job.id}`}
+                      className="mr-2 text-xs font-medium text-primary hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Track application
+                    </Link>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -160,15 +183,13 @@ export default function JobManagementPage() {
 
         </div>
       )}
-      {tab === 'smart' && <SmartImportPanel onSaved={reload} />}
-      {tab === 'bulk' && <BulkImportPanel onImported={reload} />}
-      {tab === 'discover' && <DiscoveryPanel onSaved={reload} />}
       {tab === 'analysis' && (
         <div className="space-y-8">
-          <BulkJobAnalysisSection />
           <AnalysisHistoryPanel />
+          <BulkJobAnalysisSection />
         </div>
       )}
+      {tab === 'applications' && <ApplicationsPanel />}
 
       <JobFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={handleCreate} />
 
@@ -181,4 +202,10 @@ export default function JobManagementPage() {
       />
     </div>
   )
+}
+
+function AnalysisBadge({ status }: { status: JobPostingAnalysisStatus | undefined }) {
+  if (!status) return <span className="text-muted-foreground">—</span>
+  if (!status.hasAnalysis) return <Badge variant="outline">Not analyzed</Badge>
+  return status.outdated ? <Badge variant="warning">Needs re-analysis</Badge> : <Badge variant="success">Analyzed</Badge>
 }

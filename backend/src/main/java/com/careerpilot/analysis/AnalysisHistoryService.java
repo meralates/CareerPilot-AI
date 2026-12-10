@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AnalysisHistoryService {
 
-    private static final int HISTORY_LIMIT = 100;
+    private static final int HISTORY_LIMIT = 500;
 
     private final JobAnalysisRepository jobAnalysisRepository;
     private final JobAnalysisService jobAnalysisService;
@@ -30,13 +30,17 @@ public class AnalysisHistoryService {
         this.currentUser = currentUser;
     }
 
-    @Transactional(readOnly = true)
+    // readOnly=true YAPILAMAZ: outdated ("Needs re-analysis") bayrağı burada tazelenir.
+    @Transactional
     public List<AnalysisHistoryEntry> history() {
-        return jobAnalysisRepository.findRecentWithJob(currentUser.id(), AnalysisStatus.SUCCESS, PageRequest.of(0, HISTORY_LIMIT))
-                .stream()
+        List<JobAnalysis> analyses = jobAnalysisRepository.findRecentWithJob(
+                currentUser.id(), AnalysisStatus.SUCCESS, PageRequest.of(0, HISTORY_LIMIT));
+        analyses.stream().map(a -> a.getJobPosting().getId()).distinct().forEach(jobAnalysisService::findLatestIfExists);
+        return analyses.stream()
                 .map(a -> new AnalysisHistoryEntry(a.getId(), a.getJobPosting().getId(), a.getJobPosting().getCompany(),
                         a.getJobPosting().getPosition(), a.getTechnicalScore(), a.getCoverageRatio(), a.isOutdated(),
-                        a.getModelUsed(), a.getCreatedAt()))
+                        a.getModelUsed(), a.getCreatedAt(),
+                        !a.getJobPosting().isDraft(), OpportunityIdentity.key(a.getJobPosting())))
                 .toList();
     }
 

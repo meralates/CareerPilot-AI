@@ -57,27 +57,40 @@ public class BulkJobAnalysisService {
     // CHALLENGES.md #13, aynı hata sınıfı).
     @Transactional
     public List<JobPostingAnalysisStatus> candidates(String search, String seniority) {
-        List<JobPosting> postings = jobPostingRepository
+        List<JobPosting> saved = jobPostingRepository
                 .search(currentUser.id(), blankToNull(search), blankToNull(seniority), (WorkMode) null,
                         Pageable.unpaged(Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent();
-        return postings.stream().map(this::toStatus).toList();
+        List<JobPostingAnalysisStatus> result = new ArrayList<>(saved.stream().map(this::toStatus).toList());
+        // Kaydedilmemiş ama başarıyla analiz edilmiş ilanlar da karşılaştırılabilir (fırsat başına bir kez).
+        java.util.Set<String> listed = new java.util.HashSet<>(saved.stream().map(OpportunityIdentity::key).toList());
+        String needle = search == null ? "" : search.trim().toLowerCase(java.util.Locale.ROOT);
+        for (JobPosting posting : jobPostingRepository.findByOwnerIdOrderByCreatedAtDesc(currentUser.id())) {
+            if (!posting.isDraft()
+                    || !(posting.getCompany() + " " + posting.getPosition()).toLowerCase(java.util.Locale.ROOT).contains(needle)
+                    || (blankToNull(seniority) != null && !seniority.equals(posting.getSeniority()))
+                    || listed.contains(OpportunityIdentity.key(posting))) {
+                continue;
+            }
+            JobPostingAnalysisStatus status = toStatus(posting);
+            if (status.hasAnalysis()) {
+                listed.add(OpportunityIdentity.key(posting));
+                result.add(status);
+            }
+        }
+        return result;
     }
 
-    /** Analiz denemez; yalnızca mevcut en son analizin durumunu okur (varsa outdated bayrağını
-     * tazeler — bu, {@code JobAnalysisService.findLatestIfExists}'in zaten yaptığı ücretsiz, AI
-     * çağrısı içermeyen bir yan etkidir). {@code findLatestIfExists} kasıtlı olarak kullanılır
-     * ({@code getLatest} değil): "analiz edilmemiş ilan" burada normal, sık bir durumdur — istisna
-     * tabanlı akış kontrolü burada bir hata sınıfına yol açardı (bkz. {@link #analyze}'daki not). */
+    /** Analiz denemez; yalnızca mevcut en son analizin durumunu okur (varsa outdated bayrağını tazeler).
+     * {@code findLatestIfExists} kasıtlıdır: "analiz edilmemiş ilan" burada normal bir durumdur (bkz. {@link #analyze}). */
     private JobPostingAnalysisStatus toStatus(JobPosting jobPosting) {
         Optional<JobAnalysisResponse> latest = jobAnalysisService.findLatestIfExists(jobPosting.getId());
-        return latest
-                .map(response -> new JobPostingAnalysisStatus(
-                        jobPosting.getId(), jobPosting.getCompany(), jobPosting.getPosition(),
-                        jobPosting.getSeniority(), true, response.outdated()))
-                .orElseGet(() -> new JobPostingAnalysisStatus(
-                        jobPosting.getId(), jobPosting.getCompany(), jobPosting.getPosition(),
-                        jobPosting.getSeniority(), false, false));
+        return status(jobPosting, latest.isPresent(), latest.map(JobAnalysisResponse::outdated).orElse(false));
+    }
+
+    private static JobPostingAnalysisStatus status(JobPosting posting, boolean hasAnalysis, boolean outdated) {
+        return new JobPostingAnalysisStatus(posting.getId(), posting.getCompany(), posting.getPosition(),
+                posting.getSeniority(), hasAnalysis, outdated, !posting.isDraft());
     }
 
     @Transactional
@@ -100,14 +113,12 @@ public class BulkJobAnalysisService {
         for (JobPosting posting : postings) {
             Optional<JobAnalysisResponse> latest = jobAnalysisService.findLatestIfExists(posting.getId());
             if (latest.isEmpty()) {
-                notAnalyzed.add(new JobPostingAnalysisStatus(
-                        posting.getId(), posting.getCompany(), posting.getPosition(), posting.getSeniority(), false, false));
+                notAnalyzed.add(status(posting, false, false));
                 continue;
             }
             analyzed.add(latest.get());
             if (latest.get().outdated()) {
-                outdated.add(new JobPostingAnalysisStatus(
-                        posting.getId(), posting.getCompany(), posting.getPosition(), posting.getSeniority(), true, true));
+                outdated.add(status(posting, true, true));
             }
         }
 
@@ -119,7 +130,8 @@ public class BulkJobAnalysisService {
 
         for (JobAnalysisResponse analysis : analyzed) {
             for (RequirementResponse requirement : analysis.requirements()) {
-                if (!TechnicalScoreCalculator.TECHNICAL_CATEGORIES.contains(requirement.category())) {
+                if (!TechnicalScoreCalculator.TECHNICAL_CATEGORIES.contains(requirement.category())
+                        || requirement.coveredByAlternative()) { // "A OR B" ve diğer alternatif karşılıyor: boşluk değil
                     continue;
                 }
                 String normalized = TechnologyNormalizer.normalize(requirement.name());

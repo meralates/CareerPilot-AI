@@ -94,7 +94,7 @@ public class AuthController {
     }
 
     private AuthResponse tokenFor(AppUser user) {
-        return new AuthResponse(jwtService.generateToken(String.valueOf(user.getId())), "Bearer",
+        return new AuthResponse(jwtService.generateToken(String.valueOf(user.getId()), user.getTokenVersion()), "Bearer",
                 jwtService.getExpirationSeconds(), AuthResponse.UserSummary.from(user));
     }
 

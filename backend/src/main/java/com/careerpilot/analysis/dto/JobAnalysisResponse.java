@@ -1,5 +1,6 @@
 package com.careerpilot.analysis.dto;
 
+import com.careerpilot.analysis.AlternativeGroups;
 import com.careerpilot.analysis.AnalysisStatus;
 import com.careerpilot.analysis.JobAnalysis;
 import com.careerpilot.analysis.Requirement;
@@ -33,6 +34,7 @@ public record JobAnalysisResponse(
                     + "probability and does not guarantee an interview or offer.";
 
     public static JobAnalysisResponse from(JobAnalysis analysis, List<Requirement> requirements) {
+        java.util.Set<Requirement> covered = AlternativeGroups.covered(requirements);
         return new JobAnalysisResponse(
                 analysis.getId(),
                 analysis.getJobPosting().getId(),
@@ -50,7 +52,7 @@ public record JobAnalysisResponse(
                 analysis.getInputTokens(),
                 analysis.getOutputTokens(),
                 analysis.getCreatedAt(),
-                requirements.stream().map(RequirementResponse::from).toList(),
+                requirements.stream().map(r -> RequirementResponse.from(r, covered.contains(r))).toList(),
                 DISCLAIMER);
     }
 }

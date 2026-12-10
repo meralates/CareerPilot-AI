@@ -273,6 +273,8 @@ export interface Application {
   statusHistory: StatusEvent[]
   rejectionReason?: RejectionReason | null
   companyFeedback?: string | null
+  company?: string
+  position?: string
 }
 
 export interface ApplicationInput {
@@ -462,6 +464,11 @@ export interface RequirementItem {
   sourceEvidence: string | null
   userEvidence: string | null
   weight: number
+  /** "A OR B" alternatives share a label and count as one requirement. */
+  alternativeGroup?: string | null
+  evidenceBasis?: 'DIRECT' | 'SELF_RATED' | 'RELATED' | 'NONE' | null
+  /** Another alternative already satisfies this requirement, so it is not a gap. */
+  coveredByAlternative?: boolean
 }
 
 export interface JobAnalysis {
@@ -558,6 +565,8 @@ export interface JobPostingAnalysisStatus {
   seniority: string | null
   hasAnalysis: boolean
   outdated: boolean
+  /** false: analyzed on the Dashboard but not saved. */
+  saved?: boolean
 }
 
 export interface TechnologyFrequency {
@@ -779,6 +788,8 @@ export interface DashboardData {
     /** false: analyzed only (draft), not yet saved to Job Management. */
     saved?: boolean
     outdated?: boolean
+    /** Older analyses of the same opportunity (kept in Job Management > analysis history). */
+    earlierVersions?: number
   }[]
 }
 
@@ -926,6 +937,9 @@ export interface AnalysisHistoryEntry {
   outdated: boolean
   modelUsed: string
   createdAt: string
+  saved: boolean
+  /** Same key = versions of the same opportunity. */
+  opportunityKey: string
 }
 
 export interface AnalyzeSelectedResult {
@@ -969,6 +983,7 @@ export interface SkillGap {
     analyzedJobs: number
     notAnalyzedJobs: number
     outdatedJobs: number
+    unsavedAnalyzedJobs?: number
     coverageRate: number | null
     dataSource: string
   }
@@ -1031,6 +1046,7 @@ export interface ReportItem {
   title: string
   detail: string | null
   evidence: string | null
+  basis?: 'JOB_DEMAND' | 'PROFILE' | null
 }
 
 export interface CareerReport {
@@ -1091,7 +1107,7 @@ export interface OpportunityCvStrategy {
   needsTailoredCv: boolean
   recommendation: string
   experiencesToHighlight: { title: string; reason: string | null; evidence: string }[]
-  professionalSummary: { current: string | null; suggested: string; rationale: string | null } | null
+  professionalSummary: { current: string | null; suggested: string; rationale: string | null; evidence?: string | null } | null
   technicalSkillsChanges: { action: 'ADD_PROMINENTLY' | 'MOVE_UP' | 'MOVE_DOWN'; skill: string; rationale: string | null }[]
   wordingExamples: { current: string; suggested: string; rationale: string | null }[]
 }
@@ -1130,10 +1146,23 @@ export interface OpportunityAction {
   alreadyLearningGoal: boolean
 }
 
+export type ApplicationRecommendation = 'STRONG_MATCH' | 'CONSIDER_APPLYING' | 'REVIEW_REQUIREMENTS' | 'LOW_PRIORITY'
+
+/** Deterministic compact decision: an application priority, not a hiring probability. */
+export interface OpportunityDecision {
+  recommendation: ApplicationRecommendation
+  label: string
+  reason: string
+  mandatory: { total: number; met: number; partial: number; missing: number; unverified: number }
+  strengths: string[]
+  concerns: string[]
+}
+
 export interface Opportunity {
   job: OpportunityJob
   saved: boolean
   tracked: boolean
+  decision: OpportunityDecision
   compatibility: JobAnalysis
   assessment: string | null
   cvStrategy: OpportunityCvStrategy
@@ -1150,6 +1179,8 @@ export interface Opportunity {
     latencyMs: number | null
     analyzedAt: string
     outdated: boolean
+    /** Created under earlier analysis rules: kept as is, re-analysis is offered. */
+    rulesOutdated: boolean
   }
   disclaimer: string
 }

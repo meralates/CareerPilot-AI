@@ -16,8 +16,16 @@ public record CareerReportExtractionResult(
         List<ReportItem> nextActions,
         List<String> dataLimitations) {
 
-    /** {@code title}: kısa başlık (ör. yetkinlik/rol adı); {@code detail}: açıklama/öneri; {@code evidence}: dayanak. */
+    /**
+     * {@code title}: kısa başlık (ör. yetkinlik/rol adı); {@code detail}: açıklama/öneri; {@code evidence}: dayanak.
+     * {@code basis}: backend'in belirlediği dayanak türü — JOB_DEMAND (analiz edilen ilanlar) veya PROFILE (kullanıcının
+     * kendi verisi); eski raporlarda null.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ReportItem(String title, String detail, String evidence) {
+    public record ReportItem(String title, String detail, String evidence, String basis) {
+
+        public ReportItem(String title, String detail, String evidence) {
+            this(title, detail, evidence, null);
+        }
     }
 }

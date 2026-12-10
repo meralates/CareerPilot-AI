@@ -9,10 +9,8 @@ import com.careerpilot.analysis.dto.CareerRecommendationsResponse.TargetRole;
 import com.careerpilot.analysis.dto.CareerRecommendationsResponse.UnmetRequirement;
 import com.careerpilot.analysis.dto.JobAnalysisResponse;
 import com.careerpilot.analysis.dto.RequirementResponse;
-import com.careerpilot.common.CurrentUser;
 import com.careerpilot.job.JobPosting;
 import com.careerpilot.job.JobPostingRepository;
-import com.careerpilot.job.imports.JobImportService;
 import com.careerpilot.profile.ProfileService;
 import com.careerpilot.profile.Skill;
 import com.careerpilot.profile.SkillRepository;
@@ -21,13 +19,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import com.careerpilot.analysis.SkillDemandAggregator.Agg;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,56 +42,31 @@ public class CareerRecommendationService {
     static final int MIN_ANALYSES = 3;
     private static final int MIN_GAP_OCCURRENCES = 2;
     private static final int MAX_PRIORITIES = 5;
-    private static final Set<RequirementMatchStatus> GAP = Set.of(RequirementMatchStatus.MISSING, RequirementMatchStatus.PARTIAL);
 
     private final JobPostingRepository jobPostingRepository;
-    private final JobAnalysisService jobAnalysisService;
+    private final AnalysisScope analysisScope;
     private final SkillRepository skillRepository;
     private final ProfileService profileService;
-    private final CurrentUser currentUser;
 
-    public CareerRecommendationService(JobPostingRepository jobPostingRepository, JobAnalysisService jobAnalysisService,
-            SkillRepository skillRepository, ProfileService profileService, CurrentUser currentUser) {
+    public CareerRecommendationService(JobPostingRepository jobPostingRepository, AnalysisScope analysisScope,
+            SkillRepository skillRepository, ProfileService profileService) {
         this.jobPostingRepository = jobPostingRepository;
-        this.jobAnalysisService = jobAnalysisService;
+        this.analysisScope = analysisScope;
         this.skillRepository = skillRepository;
         this.profileService = profileService;
-        this.currentUser = currentUser;
     }
 
-    // readOnly=true YAPILAMAZ: findLatestIfExists outdated bayrağını tazelerken yazabilir (bkz. CHALLENGES #13).
+    // readOnly=true YAPILAMAZ: kapsam, outdated bayrağını tazelerken yazabilir (bkz. CHALLENGES #13).
     @Transactional
     public CareerRecommendationsResponse recommendations() {
-        List<JobPosting> postings = jobPostingRepository.findByOwnerIdOrderByCreatedAtDesc(currentUser.id());
-
+        AnalysisScope.Result data = analysisScope.load();
         Map<String, JobAnalysisResponse> uniqueCurrent = new LinkedHashMap<>();
-        Map<String, JobPosting> postingByKey = new LinkedHashMap<>();
-        Set<String> seenKeys = new HashSet<>();
-        int analyzedUnique = 0;
-        int outdatedExcluded = 0;
-        int duplicatesIgnored = 0;
-        for (JobPosting posting : postings) {
-            Optional<JobAnalysisResponse> latest = jobAnalysisService.findLatestIfExists(posting.getId());
-            if (latest.isEmpty()) {
-                continue;
-            }
-            String key = JobImportService.identityKey(posting.getCompany(), posting.getPosition(), posting.getLocation());
-            if (!seenKeys.add(key)) {
-                duplicatesIgnored++;
-                continue;
-            }
-            analyzedUnique++;
-            if (latest.get().outdated()) {
-                outdatedExcluded++;
-                continue;
-            }
-            uniqueCurrent.put(key, latest.get());
-            postingByKey.put(key, posting);
-        }
+        data.current().forEach(e -> uniqueCurrent.put(OpportunityIdentity.key(e.posting()), e.analysis()));
+        int outdatedExcluded = data.outdated().size();
         int current = uniqueCurrent.size();
         boolean sufficient = current >= MIN_ANALYSES;
-        Scope scope = new Scope(postings.size(), analyzedUnique, current, outdatedExcluded, duplicatesIgnored, MIN_ANALYSES,
-                sufficient, scopeNote(current, outdatedExcluded));
+        Scope scope = new Scope(data.postings().size(), current + outdatedExcluded, current, outdatedExcluded,
+                data.duplicatesIgnored(), MIN_ANALYSES, sufficient, scopeNote(current, outdatedExcluded));
 
         UserProfile profile = profileService.getOrCreateProfile();
         Map<String, Skill> inventory = new LinkedHashMap<>();
@@ -103,25 +74,17 @@ public class CareerRecommendationService {
             inventory.putIfAbsent(TechnologyNormalizer.normalize(s.getName()), s);
         }
 
-        // normalizedName -> aggregate (bir ilanda aynı yetkinlik bir kez sayılır; en önemli kayıt kazanır)
-        Map<String, Agg> skills = new LinkedHashMap<>();
+        Map<String, Agg> skills = SkillDemandAggregator.skills(uniqueCurrent.values());
         Map<String, Agg> unmet = new LinkedHashMap<>();
         for (JobAnalysisResponse analysis : uniqueCurrent.values()) {
-            Map<String, RequirementResponse> perPostingSkills = new LinkedHashMap<>();
             Map<String, RequirementResponse> perPostingUnmet = new LinkedHashMap<>();
             for (RequirementResponse r : analysis.requirements()) {
                 String normalized = TechnologyNormalizer.normalize(r.name());
-                if (normalized.isEmpty()) {
-                    continue;
-                }
-                if (r.category() == RequirementCategory.SKILL) {
-                    perPostingSkills.merge(normalized, r, CareerRecommendationService::moreImportant);
-                }
-                if (r.importance() == RequirementImportance.MANDATORY && GAP.contains(r.matchStatus())) {
+                if (!normalized.isEmpty() && !r.coveredByAlternative()
+                        && r.importance() == RequirementImportance.MANDATORY && SkillDemandAggregator.GAP.contains(r.matchStatus())) {
                     perPostingUnmet.putIfAbsent(r.category() + "|" + normalized, r);
                 }
             }
-            perPostingSkills.forEach((k, r) -> skills.computeIfAbsent(k, x -> new Agg(r.name())).add(r));
             perPostingUnmet.forEach((k, r) -> unmet.computeIfAbsent(k, x -> new Agg(r.name(), r.category())).add(r));
         }
 
@@ -178,6 +141,9 @@ public class CareerRecommendationService {
         String level = f.userLevel() == null ? "You have not rated this skill yet."
                 : "Your current level is " + f.userLevel() + "/5.";
         String mandatory = f.mandatoryCount() > 0 ? " (required in " + f.mandatoryCount() + ")" : "";
+        if (f.userLevel() != null && f.userLevel() >= 3) {
+            level += " Suggested target: " + Math.min(5, f.userLevel() + 1) + "/5.";
+        }
         return f.name() + " appears in " + f.jobCount() + " of your " + analyzed + " analyzed job postings" + mandatory + ". "
                 + level + " It is still a gap in " + f.gapCount() + " of them.";
     }
@@ -222,60 +188,5 @@ public class CareerRecommendationService {
                             en.getValue().stream().limit(3).toList());
                 })
                 .toList();
-    }
-
-    private static RequirementResponse moreImportant(RequirementResponse a, RequirementResponse b) {
-        return rank(b.importance()) < rank(a.importance()) ? b : a;
-    }
-
-    private static int rank(RequirementImportance i) {
-        return switch (i) {
-            case MANDATORY -> 0;
-            case PREFERRED -> 1;
-            case UNSPECIFIED -> 2;
-        };
-    }
-
-    /** Bir yetkinlik/koşul için ilanlar arası sayaçlar (her ilan en fazla bir kez). */
-    private static final class Agg {
-        final String name;
-        final RequirementCategory category;
-        int jobCount;
-        int mandatory;
-        int mandatoryGap;
-        int met;
-        int partial;
-        int missing;
-        int unverified;
-
-        Agg(String name) {
-            this(name, null);
-        }
-
-        Agg(String name, RequirementCategory category) {
-            this.name = name.trim();
-            this.category = category;
-        }
-
-        void add(RequirementResponse r) {
-            jobCount++;
-            boolean mandatoryReq = r.importance() == RequirementImportance.MANDATORY;
-            if (mandatoryReq) {
-                mandatory++;
-            }
-            switch (r.matchStatus()) {
-                case MET -> met++;
-                case PARTIAL -> partial++;
-                case MISSING -> missing++;
-                case UNVERIFIED -> unverified++;
-            }
-            if (mandatoryReq && GAP.contains(r.matchStatus())) {
-                mandatoryGap++;
-            }
-        }
-
-        int gap() {
-            return partial + missing;
-        }
     }
 }

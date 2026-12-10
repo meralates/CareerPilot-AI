@@ -1,6 +1,7 @@
 package com.careerpilot.insights;
 
 import com.careerpilot.analysis.AnalysisStatus;
+import com.careerpilot.analysis.OpportunityIdentity;
 import com.careerpilot.analysis.JobAnalysis;
 import com.careerpilot.analysis.JobAnalysisRepository;
 import com.careerpilot.insights.dto.DashboardResponse;
@@ -35,6 +36,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -51,6 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DashboardService {
 
     private static final int SECTION_LIMIT = 5;
+    private static final int ANALYSIS_SCAN_LIMIT = 200;
     private static final Set<ApplicationStatus> ACTIVE_STATUSES =
             EnumSet.of(ApplicationStatus.APPLIED, ApplicationStatus.ASSESSMENT, ApplicationStatus.INTERVIEW);
     private static final Set<ApplicationStatus> CLOSED_STATUSES =
@@ -143,9 +149,7 @@ public class DashboardService {
                 userProfileRepository.findByUserId(currentUser.id()).map(UserProfile::getTargetPosition).orElse(null),
                 learningGoals.stream().limit(SECTION_LIMIT).toList(),
                 roadmap,
-                jobAnalysisRepository.findRecentWithJob(currentUser.id(), AnalysisStatus.SUCCESS, PageRequest.of(0, SECTION_LIMIT)).stream()
-                        .map(DashboardService::toRecentAnalysis)
-                        .toList());
+                recentAnalyses());
     }
 
     /** Bugünün başlangıcından (Istanbul) itibaren planlanmış, kapanmamış (REJECTED/WITHDRAWN değil) mülakatlar. */
@@ -187,10 +191,25 @@ public class DashboardService {
         }).orElse(null);
     }
 
-    private static RecentAnalysis toRecentAnalysis(JobAnalysis analysis) {
+    /** Her fırsat bir kez: güncel olan, sonra en yeni analiz. Önceki sürümler silinmez (Job Analysis history). */
+    private List<RecentAnalysis> recentAnalyses() {
+        Map<String, List<JobAnalysis>> byOpportunity = new LinkedHashMap<>();
+        jobAnalysisRepository.findRecentWithJob(currentUser.id(), AnalysisStatus.SUCCESS, PageRequest.of(0, ANALYSIS_SCAN_LIMIT))
+                .forEach(a -> byOpportunity.computeIfAbsent(OpportunityIdentity.key(a.getJobPosting()), k -> new ArrayList<>()).add(a));
+        // Sorgu en yeniden eskiye sıralıdır: güncel (outdated olmayan) ilk kayıt, yoksa en yeni kayıt temsil eder.
+        return byOpportunity.values().stream()
+                .map(versions -> toRecentAnalysis(
+                        versions.stream().filter(a -> !a.isOutdated()).findFirst().orElse(versions.get(0)), versions.size() - 1))
+                .sorted(Comparator.comparing(RecentAnalysis::createdAt).reversed())
+                .limit(SECTION_LIMIT)
+                .toList();
+    }
+
+    private static RecentAnalysis toRecentAnalysis(JobAnalysis analysis, int earlierVersions) {
         JobPosting job = analysis.getJobPosting();
         return new RecentAnalysis(
                 analysis.getId(), job.getId(), job.getCompany(), job.getPosition(), analysis.getTechnicalScore(),
-                analysis.getCreatedAt(), !job.isDraft(), analysis.isOutdated());
+                analysis.getCreatedAt(), !job.isDraft(), analysis.isOutdated(),
+                earlierVersions);
     }
 }

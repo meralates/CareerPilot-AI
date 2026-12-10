@@ -307,3 +307,7 @@ V10 migration, kontrollü/düzenlenebilir roadmap + geçmiş, Smart/Bulk Import,
 
 ## 2026-12-09 — Sprint 7: Unified AI Career Assistant
 Dashboard'da AI Job Analyzer: URL/metin → tek AI çağrısıyla uyumluluk + kişiselleştirilmiş CV stratejisi + portföy projeleri + network eşleşmesi + eylemler; önce analiz, sonra kaydet/takip et (taslak ilan). Güvenli URL çekme (SSRF korumalı), deterministik kariyer önerileri (Dashboard). V11, ADR-0008. Backend 245/245, frontend 82/82. Gerçek OpenRouter çağrısı yapılmadı (ayrı onay bekliyor). Ayrıntı: `docs/sprint-reports/sprint-07.md`. Commit/push yapılmadı.
+
+## 2026-12-10 — Final User Acceptance Fixes
+
+Arayüz sadeleştirme (Job Management, My Skills), analiz doğruluğu (deneyim aralıkları, kanıt korumaları), ortak analiz kapsamı, Settings ve V14. Kararlar: kural/prompt/dil değişikliği mevcut analizleri "outdated" yapmaz; dil tercihi `common.AiPreferences` üzerinden okunur (yeni modül bağımlılık yönü yok); parola değişimi `token_version` ile diğer oturumları kapatır. Ayrıntı: `sprint-reports/sprint-07.md`.

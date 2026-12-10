@@ -23,8 +23,9 @@ public class GlobalExceptionHandler {
         List<String> details = ex.getBindingResult().getFieldErrors().stream()
                 .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
                 .toList();
-        ApiError body = ApiError.of(HttpStatus.BAD_REQUEST.value(), "Validation Failed",
-                "Request body contains invalid fields", details);
+        // Alan bazlı, anlaşılır mesaj (genel "invalid fields" yerine): "url: The link is too long ...".
+        String message = details.isEmpty() ? "Request body contains invalid fields" : String.join("; ", details);
+        ApiError body = ApiError.of(HttpStatus.BAD_REQUEST.value(), "Validation Failed", message, details);
         return ResponseEntity.badRequest().body(body);
     }
 

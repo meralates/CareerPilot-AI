@@ -34,9 +34,14 @@ public class JwtService {
     }
 
     public String generateToken(String username) {
+        return generateToken(username, 0);
+    }
+
+    public String generateToken(String username, int tokenVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(username)
+                .claim("ver", tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusSeconds(expirationSeconds)))
                 .signWith(signingKey)
@@ -49,6 +54,12 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    /** Sürüm talebi olmayan (eski) token'lar sürüm 0 sayılır. */
+    public int extractTokenVersion(String token) {
+        Integer version = parseClaims(token).get("ver", Integer.class);
+        return version == null ? 0 : version;
     }
 
     public boolean isValid(String token) {

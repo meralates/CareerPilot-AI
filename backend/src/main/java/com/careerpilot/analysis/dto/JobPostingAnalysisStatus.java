@@ -8,5 +8,6 @@ public record JobPostingAnalysisStatus(
         String position,
         String seniority,
         boolean hasAnalysis,
-        boolean outdated) {
+        boolean outdated,
+        boolean saved) {
 }

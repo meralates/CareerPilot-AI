@@ -74,8 +74,8 @@ public class SafeJobPageFetcher implements JobPageFetcher {
         UrlSafety.Target target = UrlSafety.validateTarget(url, resolver);
         String host = target.uri().getHost().toLowerCase(Locale.ROOT);
         if (host.equals("linkedin.com") || host.endsWith(".linkedin.com")) {
-            throw unreadable("LinkedIn does not allow automated reading of job pages. Paste the job description "
-                    + "text instead.");
+            throw unreadable("LinkedIn restricts automated access to job postings. Please paste the job description "
+                    + "below to continue.");
         }
         return target;
     }

@@ -1,5 +1,6 @@
 package com.careerpilot.analysis.dto;
 
+import com.careerpilot.analysis.EvidenceBasis;
 import com.careerpilot.analysis.Requirement;
 import com.careerpilot.analysis.RequirementCategory;
 import com.careerpilot.analysis.RequirementImportance;
@@ -16,9 +17,17 @@ public record RequirementResponse(
         RequirementMatchStatus matchStatus,
         String sourceEvidence,
         String userEvidence,
-        BigDecimal weight) {
+        BigDecimal weight,
+        String alternativeGroup,
+        EvidenceBasis evidenceBasis,
+        boolean coveredByAlternative) {
 
     public static RequirementResponse from(Requirement requirement) {
+        return from(requirement, false);
+    }
+
+    /** {@code covered}: aynı alternatif gruptaki başka bir üye bunu daha iyi karşıladığı için eksiklik sayılmaz. */
+    public static RequirementResponse from(Requirement requirement, boolean covered) {
         return new RequirementResponse(
                 requirement.getId(),
                 requirement.getCategory(),
@@ -29,6 +38,9 @@ public record RequirementResponse(
                 requirement.getMatchStatus(),
                 requirement.getSourceEvidence(),
                 requirement.getUserEvidence(),
-                requirement.getWeight());
+                requirement.getWeight(),
+                requirement.getAlternativeGroup(),
+                requirement.getEvidenceBasis(),
+                covered);
     }
 }

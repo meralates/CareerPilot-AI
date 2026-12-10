@@ -39,7 +39,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (jwtService.isValid(token)) {
                 try {
                     long userId = Long.parseLong(jwtService.extractUsername(token));
-                    users.findById(userId).map(AuthenticatedUser::from).filter(AuthenticatedUser::isEnabled).ifPresent(principal -> {
+                    int version = jwtService.extractTokenVersion(token);
+                    users.findById(userId).filter(u -> u.getTokenVersion() == version).map(AuthenticatedUser::from).filter(AuthenticatedUser::isEnabled).ifPresent(principal -> {
                         var authentication = new UsernamePasswordAuthenticationToken(
                                 principal, null, principal.getAuthorities());
                         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

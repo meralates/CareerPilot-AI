@@ -71,5 +71,7 @@ public record DashboardResponse(
             Instant createdAt,
             /** false: yalnızca analiz edildi (draft), henüz Job Management'a kaydedilmedi. */
             boolean saved,
-            boolean outdated) {}
+            boolean outdated,
+            /** Aynı fırsatın listede gösterilmeyen önceki analiz sayısı (Job Analysis history'de erişilir). */
+            int earlierVersions) {}
 }

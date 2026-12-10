@@ -55,6 +55,26 @@ public class ProfileSnapshotBuilder {
         this.languageRepository = languageRepository;
     }
 
+    /**
+     * Temel özette olmayan ama değişmesi Dashboard analizini geçersiz kılması gereken kullanıcı verileri (profil özeti,
+     * portföy proje açıklamaları). Ayrı tutulur ki mevcut analizlerin profil hash'i değişmesin.
+     */
+    public String supplement() {
+        UserProfile profile = profileService.getOrCreateProfile();
+        StringBuilder sb = new StringBuilder();
+        if (profile.getProfessionalSummary() != null && !profile.getProfessionalSummary().isBlank()) {
+            sb.append("\nProfessional summary (from profile): ")
+                    .append(PiiRedactor.redact(profile.getProfessionalSummary())).append('\n');
+        }
+        for (Project project : projectRepository.findByUserProfileIdOrderByNameAsc(profile.getId())) {
+            if (project.getDescription() != null && !project.getDescription().isBlank()) {
+                sb.append("\nProject description — ").append(project.getName()).append(": ")
+                        .append(PiiRedactor.redact(project.getDescription())).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
     public String build(Resume masterResume) {
         UserProfile profile = profileService.getOrCreateProfile();
         Long profileId = profile.getId();

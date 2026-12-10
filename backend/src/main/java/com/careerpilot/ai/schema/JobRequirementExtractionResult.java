@@ -17,6 +17,7 @@ public record JobRequirementExtractionResult(List<RawJobRequirementItem> require
             String minimumLevel,
             String sourceEvidence,
             String matchStatus,
-            String userEvidence) {
+            String userEvidence,
+            String alternativeGroup) {
     }
 }

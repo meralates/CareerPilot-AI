@@ -1,10 +1,16 @@
-# Proje Durumu (son güncelleme: 2026-12-09, Sprint 7 sonu)
+# Proje Durumu (son güncelleme: 2026-12-10, Final User Acceptance Fixes)
 
 Bu dosya, bir sonraki Claude oturumunun kaldığımız yerden hızlıca devam edebilmesi için tutulur. Ayrıntılar için `docs/sprint-reports/`, `docs/DEVELOPMENT_LOG.md`, `docs/CHALLENGES.md`, `CLAUDE.md`'ye bakın — bu yalnızca bir özet/indeks.
 
 ## Nerede kaldık (Sprint 7)
 
+**Final User Acceptance Fixes (2026-12-10, yerel commit; push/deployment yok — son geliştirme görevi):** Job Management üç sekme, kompakt yetkinlik tablosu, deneyim aralığı ve kanıt düzeltmeleri, ortak analiz kapsamı (Insights/Reports), Settings (parola, AI tercihleri, gizlilik; Flyway **V14**). Settings yerleşimi ve `SkillsTab` sağlamlaştırması sonrası backend **322/322**, frontend **96/96**; gerçek OpenRouter çağrısı yapılmadı. Ayrıntı: `docs/sprint-reports/sprint-07.md` "Final User Acceptance Fixes".
+
 **Sprint 7 (Unified AI Career Assistant) tamamlandı, kullanıcı tarafından onaylandı ve kapanış kontrolleri yapıldı** (bkz. `docs/sprint-reports/sprint-07.md` "Kapanış geçişi", ADR-0008). Dashboard'da AI Job Analyzer, güvenli URL çekme (DNS pinning, robots.txt, LinkedIn'e istek yok), taslak ilan akışı (Save/Track), deterministik kariyer önerileri; V11 uygulandı. **Gerçek AI ile doğrulandı** (3 çağrı, ≈ $0.0077; analiz başına 1 çağrı; kalite sorunları düzeltildi). Backend 265/265, frontend 83/83. Yerel commit oluşturuldu (push/deployment yok).
+
+**Final Release Fix (2026-12-10):** sürüm duyarlı analiz cache'i, korunan analiz geçmişi (Flyway **V13**), avantaj/sertifika metninin gereksinim sayılmaması, fırsat tekilleştirme, sadeleşen Dashboard/sonuç ekranı. Backend **302/302**, frontend **89/89**; gerçek OpenRouter çağrısı yapılmadı, prompt `v3` canlı kabul testi kullanıcıda. Ayrıntı: `docs/sprint-reports/sprint-07.md` "Final Release Fix".
+
+**Sprint 7 Final Quality & UX Fix (2026-12-10):** gerçek kullanıcı testlerindeki doğruluk/UX sorunları düzeltildi — tek akıllı giriş alanı, alternatif gereksinim grupları (V12), teknoloji eşleştirme sıkılığı ve kanıt türü, kanıta dayalı CV koruması, kompakt karar özeti + açılır detaylar, prompt `v2` ve eski analizler için "Re-analyze" uyarısı. Backend **295/295**, frontend **87/87**; gerçek OpenRouter çağrısı yapılmadı (canlı kabul testi kullanıcıda). Ayrıntı: `docs/sprint-reports/sprint-07.md` "Final Quality & UX Fix", CHALLENGES #47-#49.
 
 ---
 (Önceki durum)

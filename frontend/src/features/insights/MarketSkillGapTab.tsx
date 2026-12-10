@@ -95,6 +95,7 @@ export function MarketSkillGapTab() {
   if (!data) return <LoadingState label="Loading skill gap…" />
 
   const { coverage } = data
+  const recurring = data.skills.filter((s) => s.partialCount + s.missingCount >= 2)
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-border bg-secondary p-3 text-sm text-muted-foreground">
@@ -103,15 +104,16 @@ export function MarketSkillGapTab() {
         {data.note && <p className="mt-1 font-medium text-warning">{data.note}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Saved jobs" value={String(coverage.totalJobs)} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Analyzed jobs" value={String(coverage.analyzedJobs)} />
-        <Stat label="Not analyzed" value={String(coverage.notAnalyzedJobs)} />
-        <Stat label="Coverage" value={coverage.coverageRate == null ? '—' : `${Math.round(coverage.coverageRate)}%`} />
+        <Stat label="Analyzed, not saved" value={String(coverage.unsavedAnalyzedJobs ?? 0)} />
+        <Stat label="Needs re-analysis" value={String(coverage.outdatedJobs)} />
+        <Stat label="Saved jobs" value={String(coverage.totalJobs)} />
+        <Stat label="Saved, not analyzed" value={String(coverage.notAnalyzedJobs)} />
       </div>
 
       {data.insufficientData ? (
-        <p className="text-sm text-muted-foreground">Analyze a few saved jobs to see which skills the postings ask for.</p>
+        <p className="text-sm text-muted-foreground">Analyze a few job postings on the Dashboard to see which skills they ask for.</p>
       ) : (
         <>
           {roadmaps.length > 0 && (
@@ -153,7 +155,19 @@ export function MarketSkillGapTab() {
             </ul>
           </ChartCard>
 
-          <ChartCard title="Skill demand" note="Frequency across analyzed postings. An unknown level is shown as unverified, never as zero.">
+          <ChartCard title="Recurring skill gaps" note="Skills you do not fully cover in at least two analyzed postings." empty={recurring.length === 0 ? 'No gap appears in more than one posting.' : undefined}>
+            <ul className="flex flex-wrap gap-2">
+              {recurring.map((s) => (
+                <li key={s.name}>
+                  <Badge variant="warning">
+                    {s.name} — gap in {s.partialCount + s.missingCount}/{s.occurrenceCount}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </ChartCard>
+
+          <ChartCard title="Frequently requested skills" note="Frequency across analyzed postings. An unknown level is shown as unverified, never as zero.">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-muted-foreground">
@@ -161,6 +175,7 @@ export function MarketSkillGapTab() {
                     <th className="py-1">Skill</th>
                     <th className="py-1">Postings</th>
                     <th className="py-1">Mandatory</th>
+                    <th className="py-1">Preferred</th>
                     <th className="py-1">Your level</th>
                     <th className="py-1">Status</th>
                   </tr>
@@ -173,6 +188,7 @@ export function MarketSkillGapTab() {
                         {s.occurrenceCount} ({Math.round(s.frequencyPercent)}%)
                       </td>
                       <td className="py-1">{s.mandatoryCount}</td>
+                      <td className="py-1">{s.preferredCount}</td>
                       <td className="py-1">{s.userLevel ?? 'Unknown'}</td>
                       <td className="py-1">
                         <Badge variant={CLASS_VARIANT[s.classification]}>{CLASS_LABEL[s.classification]}</Badge>
@@ -184,7 +200,7 @@ export function MarketSkillGapTab() {
             </div>
           </ChartCard>
 
-          <ChartCard title="Target role compatibility" empty={!data.targetRole.targetRole ? 'Set a target position in your profile to see this.' : undefined}>
+          <ChartCard title="Role compatibility" empty={!data.targetRole.targetRole ? 'Set a target position in your profile to see this.' : undefined}>
             <p className="text-sm text-foreground">
               {data.targetRole.targetRole}: {data.targetRole.matchingJobs} matching jobs, {data.targetRole.analyzedMatchingJobs} analyzed
               {data.targetRole.averageTechnicalScore != null && ` · average technical score ${data.targetRole.averageTechnicalScore}`}

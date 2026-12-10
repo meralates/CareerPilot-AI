@@ -65,7 +65,8 @@ class CareerIntelligenceTest {
 
     private long createJob(String position, String seniority) throws Exception {
         return id(mockMvc.perform(post("/api/jobs").contentType("application/json").content(
-                "{\"company\":\"Acme\",\"position\":\"%s\",\"seniority\":\"%s\",\"fullText\":\"text %s\"}".formatted(position, seniority, seniority)))
+                "{\"company\":\"Acme\",\"position\":\"%s\",\"seniority\":\"%s\",\"location\":\"%s office\",\"fullText\":\"text %s\"}"
+                        .formatted(position, seniority, seniority, seniority)))
                 .andReturn().getResponse().getContentAsString());
     }
 

@@ -85,3 +85,95 @@ Doğrulananlar (gerçek model çıktısından):
 - **Hassas veri taraması:** izlenen + izlenmeyen 598 dosyada `.env` sırları (API anahtarı, JWT sırrı, parola hash'i), anahtar kalıpları ve kişisel e-posta/ad **bulunmadı**; `.env` ve `backups/` git'te yok/ignore. Test verisi tamamen kurgusal (`example.test`).
 - **Docker:** yalnızca bu projenin backend/frontend imajları yeniden derlendi, servisler ayakta: backend health UP, frontend 200 (5173), yeni uç nokta tokensız 401; gerçek veri değişmedi (app_user 1, skill 25, job_posting 0, resume 1, roadmap_task 46); e2e DB kalmadı.
 - **Commit:** yerel `feat: unify AI career intelligence and personalized job analysis` (push/deployment yok).
+
+
+---
+
+## Final Quality & UX Fix (2026-12-10)
+
+Kullanıcının gerçek testlerinde (Mecostech, OREDATA) görülen doğruluk ve kullanım sorunları düzeltildi. Yeni modül/özellik yok; **gerçek OpenRouter çağrısı yapılmadı** (canlı kabul testini kullanıcı yapacak). Yerel commit/push/deployment yapılmadı.
+
+### Değişiklikler
+1. **Tek giriş alanı (Smart Input):** Dashboard'da tek, otomatik büyüyen textarea ("Paste a job posting link or the full job description..."). Bağlantı/metin otomatik ayrılır (`lib/smartInput.ts`, backend `SmartInput`), takip parametreleri ve #fragment güvenle temizlenir, uzun bağlantılar doğrulamada takılmaz (`url`/`input` sınırı genişletildi; saklanan URL ≤ 500). LinkedIn: ağ isteği yapılmadan "LinkedIn restricts automated access to job postings. Please paste the job description below to continue." — kullanıcı aynı alana metin yapıştırıp devam eder. Genel "invalid fields" yerine alan bazlı mesaj. SSRF/DNS-rebinding/robots korumaları değişmedi (mevcut testler geçiyor).
+2. **Doğruluk:** `alternative_group` (V12) ile "A OR B" tek birim — puanlama (`TechnicalScoreCalculator`), kariyer önerileri (`CareerRecommendationService`), toplu analiz (`BulkJobAnalysisService`), CV Optimizer/Interview Prep boşluk listeleri alternatif karşılanmışsa o üyeyi eksiklik saymaz; "AND" gereksinimleri ayrı kalır. `TechnologyCatalog` + `RequirementEvidenceGuard`: React Native≠React, RabbitMQ≠Kafka, Docker≠Kubernetes, Spring Boot≠Spring Security, LLM entegrasyonu≠AI destekli geliştirme — ilişkili teknoloji en fazla PARTIAL; kanıt türü (`evidence_basis`) doğrudan / öz değerlendirme (≥3 MET, 1-2 PARTIAL, 0 kanıt değil) / ilişkili ayrı; kanıtsız MET → MISSING. Zorunlu "N yıl" deneyim koşulu, kayıtlı (staj hariç, çakışmalar birleştirilmiş) profesyonel deneyimle karşılaştırılır. İlanda geçip AI'nin çıkarmadığı katalog teknolojileri (ör. REST API) eklenir, "X or Y" kardeşleri gruba katılır; aynı teknoloji iki adla iki kez puanlanmaz.
+3. **Kanıta dayalı CV stratejisi:** `CvClaimGuard` — şişirici niteleyiciler, profilde olmayan kıdem/unvan, mimari iddialar (mikroservis vb.) ve profilde doğrudan kanıtı olmayan teknolojiler (React Native→React) engellenir; özet için kanıt alıntısı zorunlu; vurgu gerekçesi desteksizse atılır; değerlendirme metnindeki sahip olunmayan unvan atılır. İlan gereksinimi/profil dışı teknoloji içeren aksiyonlar ve ilanın karşılanmamış gereksinimi olmayan öğrenme önerileri atılır. Her düzeltme "warnings" olarak şeffaf gösterilir.
+4. **Kompakt sonuç:** deterministik karar özeti (`DecisionSummaryBuilder`): Strong Match / Consider Applying / Review Requirements / Low Priority (başvuru önceliği, işe alım tahmini değil); zorunlu durum, güçlü yönler, endişeler, ilk 3 aksiyon, CV stratejisi/portföy/network özeti. Detaylar açılır-kapanır: Detailed Compatibility Analysis (her gereksinim bir kez, alternatifler birlikte), Personalized CV Strategy, Portfolio, Network, Learning Recommendations, Analysis Details (model/token/süre/prompt sürümü). Save/Track/Optimize CV/Prepare for Interview/Learning Goal korundu.
+5. **Sürüm/cache:** analiz prompt'u `v2`. Eski analizler silinmez/sessizce değişmez; `meta.rulesOutdated` ile "earlier analysis rules" uyarısı ve "Re-analyze with current profile" düğmesi gösterilir; otomatik toplu yeniden analiz yok (aynı metin cache'ten döner, AI çağrısı yok).
+
+### Test sonuçları (gerçekten çalıştırıldı)
+- Backend: **295/295** (önceki 265; +30: `OpportunityQualityFixTest` 16, `RequirementEvidenceGuardTest` 7, `SmartInputTest` 4, `CvClaimGuardTest` 3). Mock AI, kurgusal veri; `OPENROUTER_*` boşaltıldı.
+- Frontend: **87/87** (25 dosya), `tsc -b` ve `npm run build` temiz. (ESLint yapılandırması projede yok; çalıştırılmadı.)
+- Kabul senaryoları → test eşlemesi: 1 uzun LinkedIn URL (`longLinkedInUrl…`, vitest LinkedIn), 2 tek alana metin (`pastingTheDescription…`), 3 React Native (`reactNativeIsNever…`), 4 Docker OR Kubernetes (`dockerOrKubernetes…`), 5 Java AND Spring Boot (`javaAndSpringBoot…`), 6 RabbitMQ≠Kafka, 7 7 yıllık koşul→Low Priority (`aSevenYear…`), 8 Java CV/.NET ilanı (mevcut `OpportunityAnalysisModuleTest`), 9 kanıtsız CV ifadeleri (`unsupportedCvClaims…`, `CvClaimGuardTest`), 10 açılır-kapanır detaylar (vitest), 11 öneri–gereksinim tutarlılığı (`anAlternativeCovered…`), 12 kullanıcı izolasyonu ve URL güvenliği (mevcut testler değişmeden geçti).
+- Tarayıcı doğrulaması (yalıtılmış DB + yerel sahte AI sunucusu, gerçek OpenRouter YOK): uzun LinkedIn bağlantısı → sabit mesaj, istek yok; aynı alana metin → analiz; React → Partial ("related experience only"), Docker/Kubernetes/OpenShift tek güçlü yön, Kubernetes öğrenme önerisi ve "Learn Kafka" aksiyonu ve desteksiz özet düşürüldü; detay bölümleri açılıp kapanıyor.
+- Docker: yalnızca proje imajları (backend, frontend) yeniden derlendi ve ayağa kaldırıldı; V12 gerçek veritabanına uygulandı (additive), mevcut kullanıcı verisi korundu. Geçici e2e veritabanı/süreçleri temizlendi.
+
+### Kalan eksikler / bilinenler
+- Kanıt koruması yalnızca `TechnologyCatalog`'taki ~35 teknolojiyi kapsar; katalog dışı teknolojilerde AI kararı geçerlidir. Katalog genişletmesi tek dosyadadır.
+- "İlanda geçip çıkarılmayan teknoloji" eklemesi şirket tanıtımındaki yığın bahislerini de gereksinim olarak ekleyebilir (UNSPECIFIED önem, warning ile görünür).
+- Eski (v1) analizlerin gereksinim satırlarında grup/kanıt türü yoktur; karar özeti yine hesaplanır ama kanıt koruması uygulanmamıştır — "Re-analyze" önerilir (ücretli çağrı kullanıcıdadır).
+- Gerçek modelle yeni prompt (v2) canlı doğrulanmadı; kullanıcı kabul testi bekleniyor.
+
+
+---
+
+## Final Release Fix (2026-12-10)
+
+Yalnızca kullanıcının bildirdiği sorunlar düzeltildi; yeni modül yok. **Gerçek OpenRouter çağrısı yapılmadı.** Commit/push/deployment yapılmadı.
+
+### Kök nedenler
+- **Cache:** Dashboard cache kontrolü yalnızca profil hash'ine bakıyordu; prompt ve analiz kuralı sürümünü görmüyordu.
+- **Tekrarlanan OREDATA:** farklı analiz sürümü değil, metni az farklı (3071 / 3118 karakter) **iki ayrı ilan kaydı**.
+- **Avantaj satırı:** teknoloji kataloğu tüm ilan metnini tarıyordu. Not: OREDATA ilanının *Qualifications* bölümünde de "Kafka or ActiveMQ" geçiyor; Kafka bu yüzden alternatifli bir gereksinim olarak kalır. Yalnızca avantaj satırına dayanan GCP vb. sayılmaz.
+
+### Düzeltmeler
+- Cache anahtarı: kural sürümü (`AnalysisRules.VERSION`), prompt `v3`, model, ilan metni, profil/CV/skill/proje, profil özeti ve proje açıklaması. Eski sonuç tek tıkta yenilenir.
+- Geçmiş korunur: yeni sürüm yeni satırdır (V13 "ilan başına tek satır" kısıtını kaldırır, `rules_version` ekler).
+- `JobPostingContext`: şirket tanıtımı, yan haklar, eğitim/sertifika ve yasal metin gereksinim sayılmaz (iki analiz yolunda da).
+- Recent Job Analyses ve kariyer önerileri aynı fırsatı (şirket+pozisyon+lokasyon) bir kez sayar; önceki sonuçlar Job Management analiz geçmişindedir.
+- Dashboard: kompakt textarea (en çok 200 px), sonuç sonrası katlanan giriş, Edit Job Description / Analyze Another Job, sonuca otomatik kaydırma, tekrarsız özet. Geçmişten açılan analizde Re-analyze artık o ilanın metnini kullanır (önceden son yazılan metni gönderebiliyordu).
+
+### Doğrulama (gerçekten çalıştırıldı)
+- Backend **302/302**, frontend **89/89**, production build temiz.
+- Gerçek localhost: sunulan JS paketi yerel build ile aynı; V13 uygulandı; veri sayıları ve `job_analysis` özeti göçten önce/sonra aynı; API yanıtları `no-store`.
+- Boş profilli headless Chrome (özel pencere eşdeğeri): service worker aktif, 14 statik girdi, cache'te API yok, derin bağlantılarda beyaz ekran/konsol hatası yok.
+- Yalıtılmış DB + sahte AI + proje backend imajı: tek tıkta eski kural sonucu yenilendi, GCP gereksinim olmadı, hata durumunda eski sonuç görünmedi, tüm menü sayfaları açıldı, yeni paket ikinci yenilemede yüklendi.
+- Geçici konteyner ve veritabanı silindi. Hassas veri taraması (618 dosya): `.env` değerleri bulunmadı; eşleşmeler yalnızca önceden var olan test parola hash'leri ve eski raporlardaki iki satır.
+
+### Kalanlar
+- Gerçek modelle prompt `v3` doğrulanmadı; gerçek hesapla giriş yapılmış ekran da denenmedi (kullanıcı kabul testi).
+- Bağlam filtresi bilinen başlık/ifade kalıplarına dayanır; alışılmadık başlıklı ilanlarda avantaj metni kaçabilir.
+- Fırsat tekilleştirmesi şirket+pozisyon+lokasyona bağlıdır; AI birinde lokasyon çıkarıp diğerinde çıkarmazsa iki satır görünür.
+- Açık kalmış eski sekme yeni sürümü ancak yenilemeyle alır (Safari'de bir-iki yenileme). Safari'de ayrıca test edilmedi.
+- Uygulama içi tarayıcı service worker kaydını engelliyor; PWA kontrolü bu yüzden Chrome'da yapıldı.
+
+
+---
+
+## Final User Acceptance Fixes (2026-12-10)
+
+Yalnızca kullanıcı kabul incelemesinde belirlenen düzenlemeler. **Gerçek OpenRouter çağrısı yapılmadı.** Commit/push/deployment yapılmadı.
+
+### Düzeltmeler
+- **Job Management:** üç sekme (Saved Jobs, Analysis History, Applications). Smart/Bulk Import ve Discover arayüzden kaldırıldı; backend uç noktaları ve veriler duruyor. Yeni analiz Dashboard'a yönlendirir; manuel form ikincil "Add manually". Geçmiş: şirket/pozisyon/tarih/puan filtresi, sürüm etiketi, "Needs re-analysis"; Bulk Job Analysis bu sekmede.
+- **My Skills:** kompakt tablo, ad araması + kategori filtresi, küçük seviye göstergesi.
+- **Deneyim aralıkları:** `ExperienceRange` (0–3 → min 0 max 3; 3+ / at least → min; up to → max). Staj yalnızca ilan açıkça kabul ediyorsa deneyime sayılır. Alan deneyimi ayrı değerlendirilir. Kural sürümü r4, prompt v4; eski analizler yalnızca bu yüzden "outdated" sayılmaz.
+- **CV / öğrenme / portföy korumaları:** yeni sorumluluk veya iş deneyimi uyduran ifadeler elenir; MET yetkinlik öğrenme önerisi olmaz; proje teknolojileri yalnızca portföy kaydından gelir.
+- **Insights, Dashboard önerileri, Career Reports:** ortak `AnalysisScope` (kaydedilsin/kaydedilmesin tüm başarılı, güncel, benzersiz analizler) ve `SkillDemandAggregator`. Rapor geçmiş staj unvanını mevcut pozisyon olarak göstermez; önerilerde "job demand / profile" ayrımı.
+- **Settings:** parola değiştirme (BCrypt, mevcut parola doğrulaması, diğer oturumlar düşer), AI dil/detay tercihi (V14), Privacy & Data, About, Sign out.
+
+### Bilinen sınırlar
+- Türkçe çıktı gerçek modelle denenmedi (yalnızca prompt yönergesi ve cache anahtarı testli).
+- Backend'in deterministik uyarı/karar metinleri ve arayüz İngilizce kalır.
+- Fırsat tekilleştirmesi şirket+pozisyon+lokasyona bağlıdır.
+- PII maskeleme kalıp tabanlıdır; iş deneyimi açıklaması ve skill notları maskelenmez (Privacy metninde belirtildi).
+
+### Test değişiklikleri
+- `CareerIntelligenceTest.createJob` iki ilana farklı lokasyon verir (aynı şirket+pozisyon+lokasyon artık tek fırsat sayılır).
+- Kaldırılan import panellerinin 3 arayüz testi silindi; 3 yeni test eklendi.
+- Backend **322/322**, frontend **89/89**, production build temiz.
+
+### Son kapanış (2026-12-10)
+- Settings yerleşimi: iki sütun (mobilde tek), parola formu modalda, gizlilik metinleri açılır bölümlerde, kompakt AI tercihleri. İşlev değişmedi; kullanıcı onayladı.
+- `SkillsTab`: beklenmeyen/boş API yanıtı artık hata durumuna düşer, sayfa çökmez (regresyon testleri eklendi).
+- README ve `.env.example` güncellendi: sıfır kurulumda `APP_LEGACY_EMAIL` zorunlu (V9, V2 örnek kayıtları yüzünden), kayıt ekranından hesap açma; örnek AI zaman aşımı/girdi sınırı compose varsayılanlarıyla eşitlendi.
+- Backend **322/322** (JDK 21), frontend **96/96**, production build temiz.

@@ -8,10 +8,11 @@ export interface SaveResult {
 }
 
 export const opportunitiesApi = {
-  analyze: (input: { url?: string; text?: string; force?: boolean }) =>
+  /** `input` is the single smart field: a job link or the pasted description (the backend tells them apart). */
+  analyze: (request: { input: string; force?: boolean }) =>
     apiFetch<Opportunity>('/api/opportunities/analyze', {
       method: 'POST',
-      body: JSON.stringify({ url: input.url || null, text: input.text || null, force: input.force ?? false }),
+      body: JSON.stringify({ input: request.input, force: request.force ?? false }),
     }),
   get: (jobPostingId: number) => apiFetch<Opportunity>(`/api/opportunities/${jobPostingId}`),
   save: (jobPostingId: number) => apiFetch<SaveResult>(`/api/opportunities/${jobPostingId}/save`, { method: 'POST' }),

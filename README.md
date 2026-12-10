@@ -29,29 +29,23 @@ Mimari detaylar: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Veri modeli: 
 cp .env.example .env
 ```
 
-`.env` içinde `APP_AUTH_USERNAME` ve `APP_JWT_SECRET`'i doldurun:
+`.env` içinde `APP_JWT_SECRET`'i doldurun:
 
 ```bash
-# JWT imzalama sırrı:
 openssl rand -base64 48
-# çıktıyı APP_JWT_SECRET=... olarak .env'e yazın
 ```
 
-Ardından şifrenizi **güvenli bir şekilde** (şifre hiçbir zaman terminal geçmişine, loglara veya komut satırı argümanına yazılmadan) belirleyin:
+Çıktıyı `APP_JWT_SECRET=...` olarak yazın. Diğer ayarlar:
 
-```bash
-cd backend
-./scripts/set-password.sh
-```
-
-Script şifreyi gizli (echo'suz) bir terminal istemiyle iki kez sorar, BCrypt özetini üretip doğrudan `.env`'deki `APP_AUTH_PASSWORD_HASH`'e yazar — düz metin şifre hiçbir yerde görünmez veya saklanmaz. Detaylar: `docs/decisions/0003-single-user-auth-strategy.md`.
+- `APP_LEGACY_EMAIL`: örnek değeriyle bırakın; **boş olursa ilk açılışta veritabanı migration'ı (V9) durur**. Kayıt olacağınız e-postadan farklı olmalıdır.
+- `OPENROUTER_API_KEY` ve `OPENROUTER_MODEL`: AI özellikleri için gerekir. Boşken uygulamanın geri kalanı çalışır, AI uç noktaları "not configured" döner.
 
 ```bash
 docker compose up -d --build
 ```
 
 - Backend: http://localhost:8080 (health: `/actuator/health`, API docs: `/swagger-ui.html`)
-- Frontend: http://localhost:5173
+- Frontend: http://localhost:5173 — ilk girişte **Create an account** ile hesap açın (parola en az 8 karakter, bir harf ve bir rakam)
 - PostgreSQL: `localhost:5433` (host portu — container içinde standart 5432; yerel 5432 başka bir Postgres kurulumu tarafından kullanıldığı için bu port seçildi, bkz. `docs/decisions/0002-...`)
 
 ## Yerel geliştirme (Docker dışı)
@@ -62,11 +56,15 @@ docker compose up -d --build
 docker compose up -d postgres   # yalnızca veritabanı
 cd backend
 set -a && source ../.env && set +a
-export JAVA_HOME="/opt/homebrew/Cellar/openjdk@21/21.0.13.1/libexec/openjdk.jdk/Contents/Home"
+export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 ./mvnw spring-boot:run
 ```
 
-Testler: `./mvnw test`
+Testler (çalışan PostgreSQL ve yukarıdaki ortam değişkenleri gerekir; gerçek AI çağrısı olmaması için AI değişkenleri boşaltılır):
+
+```bash
+OPENROUTER_API_KEY= OPENROUTER_MODEL= ./mvnw test
+```
 
 ### Frontend
 
@@ -80,10 +78,11 @@ Testler: `npx vitest run` · Build: `npm run build`
 
 ## Kimlik doğrulama (JWT) — frontend tarafı
 
-- Giriş (`POST /api/auth/login`) başarılı olduğunda dönen JWT, tarayıcının **`localStorage`**'ında `careerpilot_token` anahtarıyla saklanır (bkz. `frontend/src/lib/apiClient.ts`).
+- Çok kullanıcılı e-posta/parola kimliği (ADR-0006); her kayıt sahibine bağlıdır. Giriş veya kayıt (`POST /api/auth/login|register`) başarılı olduğunda dönen JWT, tarayıcının **`localStorage`**'ında `careerpilot_token` anahtarıyla saklanır (bkz. `frontend/src/lib/apiClient.ts`).
 - Her API isteğinde `apiFetch` bu token'ı `localStorage`'dan okuyup `Authorization: Bearer <token>` header'ı olarak ekler.
 - Sunucu `401` (eksik/geçersiz/süresi dolmuş token) döndürürse `apiFetch` otomatik olarak `localStorage`'daki token'ı temizler; kullanıcı bir sonraki korumalı sayfa isteğinde `/login`'e yönlendirilir (`ProtectedRoute`).
-- Oturum çerez (cookie) tabanlı değildir — bu yüzden CSRF koruması gerekmez ve backend'de devre dışı bırakılmıştır (bkz. `docs/decisions/0003-...`).
+- Oturum çerez (cookie) tabanlı değildir — bu yüzden CSRF koruması gerekmez ve backend'de devre dışı bırakılmıştır (bkz. `docs/decisions/0006-...`).
+- Settings sayfasından parola değiştirilince önceden verilmiş diğer oturumlar geçersiz olur.
 - `localStorage` sekmeler arası kalıcıdır ve sayfa yenilemede kaybolmaz; tarayıcı kapatılıp açılsa da (oturum süresi dolana kadar) kullanıcı tekrar giriş yapmak zorunda kalmaz.
 
 ## Proje yapısı
@@ -97,4 +96,4 @@ docs/      — mimari, veri modeli, API sözleşmesi, teknik kararlar, sprint ra
 
 ## Durum
 
-Sprint 1 (Infrastructure & Foundation) tamamlandı — bkz. [`docs/sprint-reports/sprint-01.md`](docs/sprint-reports/sprint-01.md).
+Sprint 1–7 ve kullanıcı kabul düzeltmeleri tamamlandı. Güncel durum: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · Sprint raporları: [`docs/sprint-reports/`](docs/sprint-reports/). Deployment yapılmamıştır; uygulama yerelde çalıştırılır.

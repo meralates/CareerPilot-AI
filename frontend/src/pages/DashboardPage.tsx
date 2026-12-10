@@ -134,7 +134,6 @@ export default function DashboardPage() {
   async function openAnalysis(jobPostingId: number) {
     try {
       setOpportunity(await opportunitiesApi.get(jobPostingId))
-      document.getElementById('analyzer-title')?.scrollIntoView?.({ behavior: 'smooth' })
     } catch {
       setOpportunity(null) // older analysis without a unified result: the job page shows it
     }
@@ -192,14 +191,19 @@ export default function DashboardPage() {
       >
         <ul className="divide-y divide-border">
           {data.recentAnalyses.map((a) => (
-            <li key={a.analysisId} className="flex items-center justify-between gap-3 py-2">
+            <li key={a.analysisId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
               <button type="button" onClick={() => void openAnalysis(a.jobPostingId)} className="min-w-0 text-left text-sm hover:underline">
                 <span className="font-medium text-foreground">{a.company}</span>
                 <span className="block truncate text-xs text-muted-foreground">{a.position}</span>
               </button>
-              <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {a.saved === false && <Badge variant="outline">Not saved</Badge>}
                 {a.outdated && <Badge variant="warning">Outdated</Badge>}
+                {(a.earlierVersions ?? 0) > 0 && (
+                  <Link to="/jobs" className="hover:underline">
+                    +{a.earlierVersions} earlier in history
+                  </Link>
+                )}
                 {a.technicalScore !== null ? `Technical score ${a.technicalScore}` : 'No score'}
                 <Link to={`/jobs/${a.jobPostingId}`} className="font-medium text-primary hover:underline">
                   Open

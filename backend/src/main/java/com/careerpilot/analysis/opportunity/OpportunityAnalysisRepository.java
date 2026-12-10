@@ -5,5 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OpportunityAnalysisRepository extends JpaRepository<OpportunityAnalysis, Long> {
 
-    Optional<OpportunityAnalysis> findByJobPostingIdAndOwnerId(Long jobPostingId, Long ownerId);
+    /** İlanın en son üretilen analiz sürümü. */
+    Optional<OpportunityAnalysis> findFirstByJobPostingIdAndOwnerIdOrderByUpdatedAtDescIdDesc(Long jobPostingId, Long ownerId);
+
+    /** Belirli bir uyumluluk analizine bağlı sürüm. */
+    Optional<OpportunityAnalysis> findFirstByJobAnalysisIdAndOwnerIdOrderByIdDesc(Long jobAnalysisId, Long ownerId);
 }

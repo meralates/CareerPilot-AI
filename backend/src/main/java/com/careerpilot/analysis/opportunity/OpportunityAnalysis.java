@@ -8,7 +8,7 @@ import jakarta.persistence.Table;
 /**
  * Birleşik Dashboard analizinin AI'nin ürettiği (doğrulanmış) kısmı: CV stratejisi, proje önerileri, aksiyonlar.
  * Gereksinimler/puan {@code job_analysis}/{@code requirement}'ta; ağ eşleşmeleri her okumada hesaplanır.
- * İlan başına tek satır (yeniden analizde yerinde güncellenir).
+ * Her analiz sürümü (profil/prompt/kural) ayrı satırdır; yalnızca aynı sürümün zorlanmış tekrarı yerinde güncellenir.
  */
 @Entity
 @Table(name = "opportunity_analysis")
@@ -35,6 +35,9 @@ public class OpportunityAnalysis extends BaseEntity {
     @Column(name = "prompt_version", nullable = false, length = 20)
     private String promptVersion;
 
+    @Column(name = "rules_version", length = 20)
+    private String rulesVersion;
+
     @Column(name = "input_tokens")
     private Integer inputTokens;
 
@@ -58,6 +61,8 @@ public class OpportunityAnalysis extends BaseEntity {
     public void setModelUsed(String modelUsed) { this.modelUsed = modelUsed; }
     public String getPromptVersion() { return promptVersion; }
     public void setPromptVersion(String promptVersion) { this.promptVersion = promptVersion; }
+    public String getRulesVersion() { return rulesVersion; }
+    public void setRulesVersion(String rulesVersion) { this.rulesVersion = rulesVersion; }
     public Integer getInputTokens() { return inputTokens; }
     public void setInputTokens(Integer inputTokens) { this.inputTokens = inputTokens; }
     public Integer getOutputTokens() { return outputTokens; }
